@@ -14,7 +14,7 @@
   "I18n": {
     "en_US": {
       "plugin_name": "Screenshot OCR",
-      "plugin_description": "Beta: capture or read images, recognize text with online OCR, and send text to LuxTranslate. Not fully tested; please report serious bugs and I will fix them ASAP.",
+      "plugin_description": "Beta: capture or read images and recognize text with OCR. It can work independently for OCR, and works even better with LuxTranslate for screenshot translation.",
       "settings_group_basic": "Basic behavior",
       "settings_default_command": "Default behavior on Enter",
       "settings_default_command_tip": "Action when pressing Enter on ocr help. ocr tr: capture and translate. ocr capture: capture and OCR only. ocr clipboard: read clipboard and OCR.",
@@ -130,7 +130,7 @@
     },
     "zh_CN": {
       "plugin_name": "截图 OCR",
-      "plugin_description": "测试版：截图或读取图片，使用在线 OCR 识别文字，并发送给 LuxTranslate 翻译。尚未充分测试；如有严重 bug 我先道歉，欢迎反馈，我会尽快修复。",
+      "plugin_description": "测试版：截图或读取图片，并使用 OCR 识别文字。它可以作为独立 OCR 插件使用，也可以和 LuxTranslate 协同完成截图翻译。",
       "settings_group_basic": "基础行为",
       "settings_default_command": "回车默认行为",
       "settings_default_command_tip": "在 ocr 帮助界面按回车时执行的操作。ocr tr：截图并翻译。ocr capture：仅截图并 OCR。ocr clipboard：读取剪贴板并 OCR。",
