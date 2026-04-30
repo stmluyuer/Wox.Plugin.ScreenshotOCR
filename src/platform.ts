@@ -190,7 +190,7 @@ export class WoxScreenshotProvider implements ScreenshotProvider {
     skipConfirm = false,
   ): Promise<CapturedImage | null> {
     const canUseBuiltin = this.fallbackProvider !== undefined;
-    if (captureMethod === "builtin" || skipConfirm) {
+    if (captureMethod === "builtin") {
       if (!canUseBuiltin) {
         throw new PlatformUnsupportedError(
           "error_builtin_capture_platform_unsupported",
@@ -199,13 +199,6 @@ export class WoxScreenshotProvider implements ScreenshotProvider {
         );
       }
       // The script-based overlay needs Wox hidden before it starts capturing.
-      if (captureMethod === "wox" && skipConfirm) {
-        await this.api.Log(
-          ctx,
-          "Info",
-          "Wox Screenshot API does not expose skip-confirm yet; using the built-in selector for this capture.",
-        );
-      }
       await this.api.HideApp(ctx);
       return this.fallbackProvider.captureRegion(ctx, "builtin", skipConfirm);
     }
@@ -224,7 +217,10 @@ export class WoxScreenshotProvider implements ScreenshotProvider {
         return this.fallbackProvider.captureRegion(ctx, "builtin", skipConfirm);
       }
 
-      const result = await this.api.Screenshot(ctx, {});
+      const result = await this.api.Screenshot(ctx, {
+        HideAnnotationToolbar: true,
+        AutoConfirm: skipConfirm,
+      });
       if (!result.Success) {
         if (result.ErrMsg === "cancelled") {
           return null;
