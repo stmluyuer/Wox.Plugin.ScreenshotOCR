@@ -360,11 +360,13 @@ async function describeOcrFailure(ctx: Context, error: unknown) {
 async function runWorkflow(
   ctx: Context,
   actionContext: ActionContext,
-  source: "capture" | "clipboard" | "file",
+  source: "capture" | "clipboard" | "file" | "selection",
   translate: boolean,
   filePath?: string,
   automaticSettings?: PluginSettings,
 ): Promise<void> {
+  // ShowApp 会切走当前的图片选择查询，选择流程应就地更新结果。
+  const isSelection = source === "selection";
   let ownsCaptureWorkflow = false;
   if (source === "capture") {
     if (captureWorkflowInProgress) {
@@ -395,11 +397,11 @@ async function runWorkflow(
           ? await t(ctx, "result_clipboard_processing")
           : await t(ctx, "result_processing"),
     );
-    if (automaticSettings && !started) return;
+    if (isSelection && !started) return;
 
     const image = await resolveImage(
       ctx,
-      source,
+      isSelection ? "file" : source,
       settings,
       settings.skipConfirmAfterSelection,
       filePath,
@@ -411,7 +413,7 @@ async function runWorkflow(
           ? await t(ctx, "result_no_clipboard_image")
           : await t(ctx, "result_cancelled");
       await updateStatus(ctx, actionContext.ResultId, title);
-      if (!automaticSettings) await api.ShowApp(ctx);
+      if (!isSelection) await api.ShowApp(ctx);
       return;
     }
 
@@ -422,7 +424,7 @@ async function runWorkflow(
       processingTitle,
       image.path,
     );
-    if (automaticSettings && !processing) return;
+    if (isSelection && !processing) return;
     const ocr = await recognizeImage(settings, provider, image);
     const displayName = await resolveI18nMessage(
       ctx,
@@ -438,13 +440,13 @@ async function runWorkflow(
         await t(ctx, "result_empty"),
         displayName,
       );
-      if (!automaticSettings) await api.ShowApp(ctx);
+      if (!isSelection) await api.ShowApp(ctx);
       return;
     }
 
     if (shouldTranslate) {
       if (
-        automaticSettings &&
+        isSelection &&
         !(await updateStatus(
           ctx,
           actionContext.ResultId,
@@ -455,11 +457,11 @@ async function runWorkflow(
         return;
       }
       await openTranslation(ctx, settings.translateQueryPrefix, ocr.text);
-      if (!automaticSettings) await api.ShowApp(ctx);
+      if (!isSelection) await api.ShowApp(ctx);
       return;
     }
 
-    if (!automaticSettings) await api.ShowApp(ctx);
+    if (!isSelection) await api.ShowApp(ctx);
     await api.UpdateResult(ctx, {
       Id: actionContext.ResultId,
       Title: ocr.text,
@@ -488,7 +490,7 @@ async function runWorkflow(
     } as UpdatableResult);
   } catch (error) {
     const { title, subtitle, rawMessage } = await describeOcrFailure(ctx, error);
-    if (!automaticSettings) await api.ShowApp(ctx);
+    if (!isSelection) await api.ShowApp(ctx);
     await api.UpdateResult(ctx, {
       Id: actionContext.ResultId,
       Title: title,
@@ -527,14 +529,26 @@ async function buildSelectedImageResult(
         IsDefault: true,
         PreventHideAfterAction: true,
         Action: async (actionCtx, actionContext) => {
-          await runWorkflow(actionCtx, actionContext, "file", false, filePath);
+          await runWorkflow(
+            actionCtx,
+            actionContext,
+            "selection",
+            false,
+            filePath,
+          );
         },
       },
       {
         Name: await t(ctx, "action_translate_selected_image"),
         PreventHideAfterAction: true,
         Action: async (actionCtx, actionContext) => {
-          await runWorkflow(actionCtx, actionContext, "file", true, filePath);
+          await runWorkflow(
+            actionCtx,
+            actionContext,
+            "selection",
+            true,
+            filePath,
+          );
         },
       },
     ],
@@ -581,7 +595,6 @@ async function runBatchWorkflow(
   // 有失败时保留本页的逐图原因，用户仍可从结果翻译已识别的文字。
   if (failures.length === 0 && (translate || settings.autoTranslateAfterOcr)) {
     await openTranslation(ctx, settings.translateQueryPrefix, text);
-    await api.ShowApp(ctx);
     return;
   }
 
@@ -601,7 +614,6 @@ async function runBatchWorkflow(
   const actions = text
     ? await buildOcrTextActions(ctx, settings.translateQueryPrefix, text)
     : [];
-  await api.ShowApp(ctx);
   await api.UpdateResult(ctx, {
     Id: resultId,
     Title: text || (await t(ctx, "result_batch_no_text")),
@@ -741,7 +753,7 @@ async function querySelectedImages(
     void runWorkflow(
       ctx,
       { ResultId: resultId, ResultActionId: "auto_run", ContextData: {} },
-      "file",
+      "selection",
       false,
       filePaths[0],
       settings,
