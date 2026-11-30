@@ -37,6 +37,8 @@
       "settings_auto_translate": "Auto translate after OCR",
       "settings_auto_execute": "Auto execute exact commands",
       "settings_auto_execute_tip": "Run a recognized OCR command as soon as it is typed, without pressing Enter. You can also append --run to a command for one-time auto execution.",
+      "settings_auto_recognize_selected_image": "Automatically recognize a single pasted or dropped image",
+      "settings_auto_recognize_selected_image_tip": "Starts recognition when you paste or drop one image into Wox and the selected OCR provider uses the built-in Windows helper.",
       "settings_skip_confirm": "Skip confirm after selection",
       "settings_provider_table": "Large model OCR settings",
       "settings_provider_table_tip": "Configure OpenAI-compatible vision model OCR. Keep one row for the model you want to use.",
@@ -74,6 +76,10 @@
       "action_translate_clipboard": "Read clipboard image, OCR, and translate",
       "action_copy_text": "Copy recognized text",
       "action_translate_text": "Translate recognized text",
+      "action_recognize_selected_image": "Recognize image",
+      "action_translate_selected_image": "Recognize and translate",
+      "action_recognize_selected_images": "Recognize all images",
+      "action_translate_selected_images": "Recognize and translate all images",
       "result_ready": "Ready",
       "result_auto_running": "Executing automatically...",
       "result_processing": "Recognizing text...",
@@ -83,6 +89,10 @@
       "result_cancelled": "Capture cancelled",
       "result_failed": "OCR failed",
       "result_empty": "No text recognized",
+      "result_selected_images_count": "{count} images",
+      "result_batch_processing": "Recognizing image {current} of {total}...",
+      "result_batch_summary": "{success} recognized, {failed} failed",
+      "result_batch_no_text": "No text recognized in any image",
       "preview_source_image": "Source image",
       "preview_provider": "Provider",
       "preview_text": "Recognized text",
@@ -153,6 +163,8 @@
       "settings_auto_translate": "OCR 后自动翻译",
       "settings_auto_execute": "完整命令自动执行",
       "settings_auto_execute_tip": "输入可识别的 OCR 命令后立即执行，不需要按回车。也可以在命令末尾追加 --run 来单次自动执行。",
+      "settings_auto_recognize_selected_image": "自动识别粘贴或拖入的单张图片",
+      "settings_auto_recognize_selected_image_tip": "当前 OCR 服务使用内置 Windows OCR 辅助程序时，向 Wox 粘贴或拖入一张图片会自动开始识别。",
       "settings_skip_confirm": "框选后直接识别（跳过确认）",
       "settings_provider_table": "大模型 OCR 配置",
       "settings_provider_table_tip": "配置 OpenAI 兼容的视觉大模型 OCR。保留一行当前要使用的模型配置即可。",
@@ -190,6 +202,10 @@
       "action_translate_clipboard": "读取剪贴板图片、OCR 并翻译",
       "action_copy_text": "复制识别文本",
       "action_translate_text": "翻译识别文本",
+      "action_recognize_selected_image": "识别图片",
+      "action_translate_selected_image": "识别并翻译",
+      "action_recognize_selected_images": "识别全部图片",
+      "action_translate_selected_images": "识别全部并翻译",
       "result_ready": "准备就绪",
       "result_auto_running": "正在自动执行...",
       "result_processing": "正在识别文字...",
@@ -199,6 +215,10 @@
       "result_cancelled": "截图已取消",
       "result_failed": "OCR 失败",
       "result_empty": "未识别到文字",
+      "result_selected_images_count": "{count} 张图片",
+      "result_batch_processing": "正在识别第 {current}/{total} 张图片...",
+      "result_batch_summary": "{success} 张已识别，{failed} 张失败",
+      "result_batch_no_text": "所有图片均未识别到文字",
       "preview_source_image": "来源图片",
       "preview_provider": "服务",
       "preview_text": "识别文本",
@@ -246,6 +266,9 @@
     }
   },
   "Features": [
+    {
+      "Name": "querySelection"
+    },
     {
       "Name": "debounce",
       "Params": {
@@ -379,6 +402,19 @@
           "Width": 360
         }
       }
+    },
+    {
+      "Type": "checkbox",
+      "Value": {
+        "Key": "auto_recognize_selected_image",
+        "Label": "i18n:settings_auto_recognize_selected_image",
+        "Tooltip": "i18n:settings_auto_recognize_selected_image_tip",
+        "DefaultValue": "false",
+        "Style": {
+          "Width": 360
+        }
+      },
+      "DisabledInPlatforms": ["darwin", "linux"]
     },
     {
       "Type": "newline",

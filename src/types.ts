@@ -51,6 +51,7 @@ export interface PluginSettings {
   requestTimeoutMs: number;
   autoTranslateAfterOcr: boolean;
   autoExecuteCommands: boolean;
+  autoRecognizeSelectedImage: boolean;
   skipConfirmAfterSelection: boolean;
   translateQueryPrefix: string;
 }

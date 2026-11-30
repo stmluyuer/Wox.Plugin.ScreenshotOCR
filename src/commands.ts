@@ -120,3 +120,16 @@ export function parseCommand(search: string): OcrCommand {
 export function buildTranslateQuery(prefix: string, text: string): string {
   return `${prefix.trim() || "tr"} ${text.trim()}`;
 }
+
+export function buildTranslateHandoff(prefix: string, text: string) {
+  const queryText = buildTranslateQuery(prefix, text);
+  return {
+    QueryType: "input" as const,
+    QueryText: queryText,
+    ContextData: {
+      "luxtranslate.ocrText": text,
+      "luxtranslate.ocrOptions": prefix.trim().replace(/^\S+\s*/, ""),
+      "luxtranslate.ocrQuery": queryText,
+    },
+  };
+}

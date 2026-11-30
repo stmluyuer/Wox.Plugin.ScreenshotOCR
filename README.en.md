@@ -82,6 +82,16 @@ For local testing, run `pnpm run deploy` to copy `dist/` into the current user's
 
 ## Usage
 
+### Paste and drop images
+
+In the Wox 2.5.1 beta launcher, press `Ctrl+V` (`Cmd+V` on macOS) to paste a screenshot or copied image files. You can also drop image files into the launcher.
+
+- Select an image to preview it and press Enter to recognize its text. Copy the result or send it to LuxTranslate.
+- Choose **Recognize and translate** to open the translation directly. Install LuxTranslate and set **Translate query prefix** to match its trigger.
+- With multiple images, recognize them individually or use the batch action. The combined text follows the image order. The result lists any files that failed.
+
+### Commands
+
 | Command                                         | Description                                      |
 | ----------------------------------------------- | ------------------------------------------------ |
 | `ocr`                                           | Show help                                        |
@@ -107,6 +117,7 @@ Recommended Wox query hotkey:
 - `No-setup OCR provider`: choose the local OCR provider used in no-setup mode.
 - `Auto translate after OCR`: send OCR results to LuxTranslate even for non-translation OCR commands.
 - `Auto execute exact commands`: run complete OCR commands immediately after typing.
+- `Automatically recognize a single pasted or dropped image`: off by default. Recognizes one selected image automatically when using the built-in Windows OCR helper.
 - `Skip confirm after selection`: Windows only. Use the built-in selector without its confirmation toolbar; enabling this also selects the built-in capture path in the current source.
 - `Translate query prefix`: defaults to `tr`.
 - `Request timeout`: timeout for vision LLM requests and local OCR bridge commands.

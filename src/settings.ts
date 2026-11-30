@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   requestTimeoutMs: 15000,
   autoTranslateAfterOcr: false,
   autoExecuteCommands: false,
+  autoRecognizeSelectedImage: false,
   skipConfirmAfterSelection: false,
   translateQueryPrefix: "tr",
 };
@@ -182,6 +183,13 @@ export async function loadSettings(
         "auto_execute_commands",
         String(DEFAULT_SETTINGS.autoExecuteCommands),
       )) === "true",
+    autoRecognizeSelectedImage:
+      (await getSetting(
+        api,
+        ctx,
+        "auto_recognize_selected_image",
+        String(DEFAULT_SETTINGS.autoRecognizeSelectedImage),
+      )) === "true",
     skipConfirmAfterSelection:
       (await getSetting(
         api,
@@ -206,4 +214,16 @@ export function findProviderRow(
   provider: OcrProviderName,
 ): OcrProviderSettingsRow | undefined {
   return settings.providerRows.find((row) => row.provider === provider);
+}
+
+export function isLocalOcrProvider(settings: PluginSettings): boolean {
+  const provider = settings.defaultOcrProvider;
+  if (provider === "windows_app_sdk") {
+    return true;
+  }
+
+  return (
+    (provider === "snipping_tool" || provider === "wechat_qq") &&
+    !findProviderRow(settings, provider)?.command?.trim()
+  );
 }
