@@ -1,13 +1,13 @@
 import { WoxScreenshotProvider } from "../platform";
 
 describe("WoxScreenshotProvider", () => {
-  test("uses built-in selector when skip-confirm is requested", async () => {
+  test("passes auto-confirm option to Wox screenshot API", async () => {
     const api = {
       HideApp: jest.fn(async () => undefined),
       Log: jest.fn(async () => undefined),
       Screenshot: jest.fn(async () => ({
         Success: true,
-        ScreenshotPath: "should-not-be-used.png",
+        ScreenshotPath: __filename,
         ErrMsg: "",
       })),
     };
@@ -15,24 +15,34 @@ describe("WoxScreenshotProvider", () => {
       pluginDirectory: __dirname,
       api: api as never,
     });
-    const fallbackResult = { path: "capture.png", source: "capture" as const };
     (
       provider as unknown as {
         fallbackProvider: {
           captureRegion: jest.Mock;
         };
       }
-    ).fallbackProvider.captureRegion = jest.fn(async () => fallbackResult);
+    ).fallbackProvider.captureRegion = jest.fn();
 
     const result = await provider.captureRegion({} as never, "wox", true);
 
-    expect(result).toBe(fallbackResult);
-    expect(api.Screenshot).not.toHaveBeenCalled();
-    expect(api.HideApp).toHaveBeenCalledTimes(1);
-    expect(api.Log).toHaveBeenCalledWith(
+    expect(result).toEqual({ path: __filename, source: "capture" });
+    expect(api.Screenshot).toHaveBeenCalledWith(
       {},
-      "Info",
-      expect.stringContaining("skip-confirm"),
+      {
+        HideAnnotationToolbar: true,
+        AutoConfirm: true,
+      },
     );
+    expect(api.HideApp).not.toHaveBeenCalled();
+    expect(api.Log).not.toHaveBeenCalled();
+    expect(
+      (
+        provider as unknown as {
+          fallbackProvider: {
+            captureRegion: jest.Mock;
+          };
+        }
+      ).fallbackProvider.captureRegion,
+    ).not.toHaveBeenCalled();
   });
 });

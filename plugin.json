@@ -14,7 +14,7 @@
   "I18n": {
     "en_US": {
       "plugin_name": "Screenshot OCR",
-      "plugin_description": "Beta: capture or read images, recognize text with online OCR, and send text to LuxTranslate. Not fully tested; please report serious bugs and I will fix them ASAP.",
+      "plugin_description": "Beta: capture or read images and recognize text with OCR. It can work independently for OCR, and works even better with LuxTranslate for screenshot translation.",
       "settings_group_basic": "Basic behavior",
       "settings_default_command": "Default behavior on Enter",
       "settings_default_command_tip": "Action when pressing Enter on ocr help. ocr tr: capture and translate. ocr capture: capture and OCR only. ocr clipboard: read clipboard and OCR.",
@@ -134,13 +134,13 @@
       "settings_screenshot_capture_method_tip": "Use Wox Screenshot for cross-platform capture. The legacy Screenshot OCR built-in selector is Windows-only.",
       "settings_option_capture_wox": "Wox Screenshot",
       "settings_option_capture_builtin": "Built-in Screenshot OCR selector",
-      "settings_skip_confirm_tip": "Only the built-in Screenshot OCR selector can skip the confirm page, and it is Windows-only. When this is enabled on Windows, captures use the built-in selector even if Screenshot method is set to Wox Screenshot.",
+      "settings_skip_confirm_tip": "After drawing a region, confirm the capture automatically. Wox Screenshot requires Wox with Node.js SDK 0.0.126 support or later.",
       "error_builtin_capture_platform_unsupported": "The built-in Screenshot OCR selector is only available on Windows. Use Wox Screenshot on this platform.",
       "error_wox_screenshot_unavailable": "Wox Screenshot API is not available in this Wox version."
     },
     "zh_CN": {
       "plugin_name": "截图 OCR",
-      "plugin_description": "测试版：截图或读取图片，使用在线 OCR 识别文字，并发送给 LuxTranslate 翻译。尚未充分测试；如有严重 bug 我先道歉，欢迎反馈，我会尽快修复。",
+      "plugin_description": "测试版：截图或读取图片，并使用 OCR 识别文字。它可以作为独立 OCR 插件使用，也可以和 LuxTranslate 协同完成截图翻译。",
       "settings_group_basic": "基础行为",
       "settings_default_command": "回车默认行为",
       "settings_default_command_tip": "在 ocr 帮助界面按回车时执行的操作。ocr tr：截图并翻译。ocr capture：仅截图并 OCR。ocr clipboard：读取剪贴板并 OCR。",
@@ -260,7 +260,7 @@
       "settings_screenshot_capture_method_tip": "跨平台截图请使用 Wox 截图。旧版 Screenshot OCR 内置截图仅支持 Windows。",
       "settings_option_capture_wox": "Wox 截图",
       "settings_option_capture_builtin": "Screenshot OCR 内置截图",
-      "settings_skip_confirm_tip": "只有 Screenshot OCR 内置截图支持跳过确认页，且仅支持 Windows。Windows 上开启后，即使截图方式选择 Wox 截图，本次截图也会自动使用内置截图。",
+      "settings_skip_confirm_tip": "框选完成后自动确认截图。Wox 截图需要 Wox 支持 Node.js SDK 0.0.126 或更新版本。",
       "error_builtin_capture_platform_unsupported": "Screenshot OCR 内置截图仅支持 Windows。当前平台请使用 Wox 截图。",
       "error_wox_screenshot_unavailable": "当前 Wox 版本不可用 Wox 截图 API。"
     }
