@@ -2,15 +2,15 @@
 
 [Back to the README](../README.en.md) · [中文](guide.md)
 
-[Get started](#start) · [Hotkeys](#shortcuts) · [Image sources](#input) · [Review results](#results) · [Translation](#translation) · [Presets](#presets) · [OCR engines](#engines) · [History and privacy](#privacy) · [Troubleshooting](#faq)
+[Get started](#start) · [Upgrading](#upgrade) · [Hotkeys](#shortcuts) · [Image sources](#input) · [Review results](#results) · [Translation](#translation) · [Presets](#presets) · [OCR engines](#engines) · [History and privacy](#privacy) · [Troubleshooting](#faq)
 
 <a name="start" id="start"></a>
 
 ## Copy text from your screen
 
-This guide covers the **1.0.0 local package**. Check the version before installing. The Wox store and GitHub Releases may offer a different build.
+Support starts at **1.0.0**. Check the package version before installing. The Wox store and GitHub Releases may offer different builds. If you've used an older release or a test build, read [Upgrading](#upgrade) first.
 
-1. Use [Wox](https://github.com/Wox-launcher/Wox) **2.5.1 or later**. Check that Node.js is available under **Settings → Plugins → Runtime settings**. Double-click `wox.plugin.screenshotocr-1.0.0.wox` and confirm the installation in the [Wox local installer](https://github.com/Wox-launcher/Wox/blob/v2.5.1/www/docs/guide/plugins/system/wpm.md).
+1. Use [Wox](https://github.com/Wox-launcher/Wox) **2.5.1 or later**. Check that Node.js is available under **Settings → Plugins → Runtime settings**. Double-click the downloaded `.wox` file and confirm the installation in the [Wox local installer](https://github.com/Wox-launcher/Wox/blob/v2.5.1/www/docs/guide/plugins/system/wpm.md).
 2. **Windows x64:** If Windows has OCR support for your language, you're ready to go. No API key, translation plugin or extra model is needed. The bundled .NET 10 Native AOT helper includes ONNX Runtime and the required Visual C++ components. You don't need to install .NET. **macOS and Linux:** [Set up Tesseract, a bridge or a vision model](#engines) first.
 3. Enter `ocr capture` in Wox, press Enter and drag around the text. By default, recognition starts when you release the mouse button. Select **Full text** in the results, press Enter to copy and paste into your app.
 
@@ -19,6 +19,18 @@ Type just `ocr` or `截图识别` to see available actions. Press Enter to run t
 **Where are the settings?** Open Screenshot OCR in Wox's plugin settings. You'll always see the default action, start on mouse release, copy notification, OCR engine, text formatting and recognition history. For other controls, open **More settings → Category** and pick the group named in this guide, such as **Capture and input**. Switching groups or choosing **Collapsed** keeps your saved values.
 
 [![Screenshot OCR actions in Wox](../screenshots/v2/menu-en.webp)](../screenshots/v2/menu-en.webp)
+
+<a name="upgrade" id="upgrade"></a>
+
+## Upgrading: three things to check
+
+**0.1.x is no longer supported. Its releases remain available as archives.** The plugin keeps the same ID. This change doesn't erase or rewrite existing settings, models, history or presets. It doesn't import 0.1.x settings. There's no need to uninstall or clear your data.
+
+1. **OCR engine:** If unsure, choose **Automatic** and review a sample with `ocr capture`. To use a vision service or bridge, enter its configuration under **External engines** and select it explicitly. The old service table cannot activate network recognition.
+2. **Wox query hotkeys:** Check the action bound to each key. Use `ocr capture` to review and `ocr copy` to copy. Confirm the receiving plugin and prefix before replacing `ocr translate` with `ocr tr`. Replace `--go` with `--run`. Silent hotkeys need neither flag.
+3. **Presets:** Check both the engine and the final action. A preset pointing to a removed engine won't run until you choose a valid one. For multiple executables, assign each a different bridge number.
+
+**Used an early 2.x test build?** Nine settings shared storage keys with 0.1.x, so the plugin can't tell which version saved them. Set these again as needed: default action, capture tool, start on release, automatic command execution, automatic paste recognition, automatic handoff, target prefix, timeout and external services. The default is to capture and review without sending text. Hotkeys and presets that explicitly request a handoff still send text.
 
 <a name="shortcuts" id="shortcuts"></a>
 
@@ -30,11 +42,11 @@ In Wox, add a query hotkey for each action you want. Choose your own keys, enter
 | --- | --- | --- |
 | Paste into another app | `ocr copy` | Copies the text, not the image. Turn off **Notify after quick copy** to suppress the notice. |
 | Check the text first | `ocr capture` or `ocr cap` | Opens the results so you can pick the full text, a paragraph, a line or a field. |
-| Send text to another plugin | `ocr tr` or `ocr translate` | Passes the text to the [target plugin](#translation). Set up the target first. |
+| Send text to another plugin | `ocr tr` | Passes the text to the [target plugin](#translation). Set up the target first. |
 
 Canceling a capture, getting no text or encountering an OCR error won't overwrite your clipboard with empty text. Turn off **Start on mouse release** to adjust the selection before confirming. The default capture tool is Wox Screenshot. Windows users can also choose the built-in selector under **Capture and input → Capture tool**.
 
-**Skip Enter when typing a command:** Add a space and `--run`, `--go` or `!` at the end, as in `ocr cb copy --run`. Alternatively, enable **Run complete commands as you type** under **Capture and input**. Leave it off if you often add a path or action after an already valid command.
+**Skip Enter when typing a command:** Add a space and `--run` or `!` at the end, as in `ocr cb copy --run`. Alternatively, enable **Run complete commands as you type** under **Capture and input**. Leave it off if you often add a path or action after an already valid command.
 
 <a name="input" id="input"></a>
 
@@ -58,7 +70,7 @@ File selection queries accept PNG, JPEG/JFIF, BMP, GIF, WebP, TIFF, HEIC, HEIF a
 | Image file | `ocr file "C:\Docs\page 1.png" view` | Opens the results. Quote paths containing spaces. |
 | Image file | `ocr f "C:\Docs\page 1.png" tr` | Sends the text. `f` is short for `file`. |
 
-Replace the sample path with your own. The actions are `view`, `copy` and `tr` / `translate` (send). **An explicit action overrides the preset, and the preset overrides global settings.** The **Translation handoff → Send text when no action is specified** switch only affects clipboard commands, file commands and presets without an action. On its own, `ocr capture` explicitly asks to view the text, so this switch won't send it.
+Replace the sample path with your own. The actions are `view`, `copy` and `tr` (send). **An explicit action overrides the preset, and the preset overrides global settings.** The **Translation handoff → Send text when no action is specified** switch only affects clipboard commands, file commands and presets without an action. On its own, `ocr capture` explicitly asks to view the text, so this switch won't send it.
 
 <details><summary>How three images become one result</summary><p><img src="../screenshots/v2/batch-en.webp" width="840" alt="How three images become one result"></p></details>
 
@@ -142,7 +154,7 @@ Manual filters and highlighted previews work with PNG/JPEG images up to **40 MiB
 
 ## Choose and configure an OCR engine
 
-Use **OCR engine** for your everyday choice and a preset or result action for exceptions. **Local failures and timeouts never switch to a cloud service automatically.** After an upgrade, **Automatic** may retain a previously selected external service. Check the active engine shown in settings.
+Use **OCR engine** for your everyday choice and a preset or result action for exceptions. **Local failures and timeouts never switch to a cloud service automatically.** **Automatic** never selects a vision service or a custom bridge. It uses the local options below on Windows and defaults to Tesseract on macOS and Linux.
 
 ### Windows x64: system OCR and local models
 
@@ -155,9 +167,9 @@ Enter `ocr models` in Wox, choose a version and press Enter to install it. Use t
 
 **Installing a model doesn't mean every query will use it.** Choose the behavior you want:
 
-- **Automatic** respects your previous engine, configured bridge and explicit Windows language choices. With the local default or an unconfigured legacy bridge and automatic language selection, an installed V6 Small runs first. Windows OCR takes over only if V6 fails or returns no text. With only V5 installed, you get Balanced. With neither model, you get Windows OCR.
+- **Automatic** prefers V6 Small when installed and language selection is automatic. Windows OCR takes over if V6 fails or returns no text. With only V5 installed, you get Balanced. If neither model is installed or you specify Windows OCR languages, the plugin uses Windows OCR directly.
 - **Balanced** starts with Windows OCR. It calls a local model as needed for small text, mixed scripts, dense numbers or symbols. It prefers V6 and uses V5 if V6 isn't installed. If the model fails or misses too much text, the Windows result is retained.
-- **Accuracy · PP-OCRv6 Small / Legacy · PP-OCRv5 Mobile** pins the selected version without switching engines. Adaptive mode tries to locate lines on uniform backgrounds and runs the detector on busy backgrounds or uncertain layouts. Horizontal screen text works best. Vertical, rotated or handwritten text and complex layouts may lose content. Detector input is limited to 40 megapixels.
+- **Accuracy · PP-OCRv6 Small / PP-OCRv5 Mobile** pins the selected version without switching engines. Adaptive mode tries to locate lines on uniform backgrounds and runs the detector on busy backgrounds or uncertain layouts. Horizontal screen text works best. Vertical, rotated or handwritten text and complex layouts may lose content. Detector input is limited to 40 megapixels.
 - **Windows OCR** uses Windows Runtime OCR alone. Choose it for speed or to avoid downloading models.
 
 **System languages:** Under **Recognition and layout → Windows OCR languages**, leave the field blank or use `auto` to follow system preferences and try additional installed languages when needed. Alternatively, specify up to eight tags, such as `zh-CN,ja-JP,en-US`. With multiple explicit languages, the plugin runs them separately and chooses a reading per line based on overlapping boxes, character shapes and language fit. It doesn't concatenate duplicate results. Install missing OCR support in Windows language options or pick an installed language.
@@ -178,7 +190,7 @@ Add a row under **External engines → Vision models and bridges**, then choose 
 
 For structured output, use **Recognition and layout → Recognition format** to select Markdown, Table, Formula (LaTeX), Handwriting or Complex layout. Results depend on model capabilities. Selecting a format doesn't switch engines. Non-vision engines still return ordinary text.
 
-**Custom bridge:** Enter the path to a trusted executable without arguments. The program receives one absolute image path and writes UTF-8 text or JSON like the following to standard output. Coordinates are in pixels of the supplied image.
+**Custom bridge 1 / 2 / 3:** Use one slot per program. Choose the same number in the service table and the engine selector or preset. Enter the path to a trusted executable without arguments. The program receives one absolute image path and writes UTF-8 text or JSON like the following to standard output. Coordinates are in pixels of the supplied image.
 
 ```json
 {
@@ -189,7 +201,7 @@ For structured output, use **Recognition and layout → Recognition format** to 
 }
 ```
 
-The legacy Snipping Tool and WeChat / QQ options don't call those apps directly. Without a bridge path, they use local Windows recognition.
+If a selected bridge has no executable path, the plugin asks you to configure it. It won't substitute Windows OCR or another program.
 
 <a name="privacy" id="privacy"></a>
 
@@ -208,7 +220,7 @@ The legacy Snipping Tool and WeChat / QQ options don't call those apps directly.
 ## Troubleshooting
 
 **Why does Enter do something different after an upgrade?**  
-The plugin keeps its ID, aliases and saved settings for default action, automatic execution, capture and confirmation, service table, engine, timeout and target prefix. Unset options follow the current defaults: capture and view, start on release, Adaptive preprocessing, Checked fields and no automatic handoff. For a dedicated translation hotkey, bind `ocr tr` directly.
+Pressing Enter on `ocr` runs your **Default action**, initially **Capture and view**. See the [upgrade checklist](#upgrade). For a dedicated translation hotkey, bind `ocr tr` directly.
 
 **Why is Windows OCR still running after I installed V6?**  
 Verify the model in `ocr models`, then check **OCR engine**, **Windows OCR languages** and your preset. Selecting Windows OCR, setting a specific system language or using Balanced can put system OCR first. Choose PP-OCRv6 Small explicitly to use only that model.

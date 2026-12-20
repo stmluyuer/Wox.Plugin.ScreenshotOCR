@@ -21,8 +21,8 @@ pnpm test
 pnpm run package
 ```
 
-- `pnpm run package` 包含构建，输出 `wox.plugin.screenshotocr-1.0.0.wox`，不会安装插件。版本取自项目清单。调试符号另存于 `tools/WindowsOcr/bin/symbols/`。
-- The package task includes the build. It writes a versioned `.wox` without installing it. Debug symbols stay outside the archive. Double-click the package to open the Wox installer.
+- `pnpm run package` 包含构建，输出 `wox.plugin.screenshotocr-<版本号>.wox`，不会安装插件。版本取自项目清单。调试符号另存于 `tools/WindowsOcr/bin/symbols/`。
+- The package task includes the build. It writes `wox.plugin.screenshotocr-<version>.wox` using the manifest version without installing it. Debug symbols stay outside the archive. Double-click the package to open the Wox installer.
 
 ## 对照构建 / Managed comparison
 

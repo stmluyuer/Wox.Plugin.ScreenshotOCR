@@ -13,6 +13,7 @@ export type OcrCommand =
       source: ImageSource;
       action: FinishAction;
       autoRun: boolean;
+      luxRef?: string;
       filePath?: string;
       preset?: Preset;
     }
@@ -20,7 +21,6 @@ export type OcrCommand =
 
 const actions = new Map<string, FinishAction>([
   ["tr", "handoff"],
-  ["translate", "handoff"],
   ["copy", "copy"],
   ["view", "view"],
 ]);
@@ -60,7 +60,18 @@ export function parseCommand(
       filter: read[2] || "",
     };
 
-  const flag = /(?:^|\s)(?:--run|--go|!)$/i.exec(input);
+  // 补框只认完整的一次性命令，不能把文件名或普通查询里的同名片段当作回传指令。
+  const reference = /^tr --lux-ref=([0-9a-f]{32}) --run$/.exec(input);
+  if (reference)
+    return {
+      kind: "image",
+      source: "capture",
+      action: "handoff",
+      autoRun: true,
+      luxRef: reference[1],
+    };
+
+  const flag = /(?:^|\s)(?:--run|!)$/i.exec(input);
   const body = flag ? input.slice(0, flag.index).trimEnd() : input;
   if (!body || /^help$/i.test(body)) return { kind: "help" };
   const [, first, tail = ""] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(body)!;
@@ -84,7 +95,7 @@ export function parseCommand(
   let filePath: string | undefined;
   if (source === "file") {
     // 仅移除路径外层的匹配引号；不要压缩文件名中的连续空格。
-    const suffix = /\s+(tr|translate|copy|view)$/i.exec(rest);
+    const suffix = /\s+(tr|copy|view)$/i.exec(rest);
     if (suffix && !action) {
       action = actions.get(suffix[1].toLowerCase());
       rest = rest.slice(0, suffix.index);

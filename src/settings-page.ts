@@ -1,10 +1,6 @@
 import type { PublicAPI } from "@wox-launcher/wox-plugin";
 import advanced from "./advanced-settings.json";
-import {
-  configuredBridges,
-  engineSelection,
-  parseProviderRows,
-} from "./settings";
+import { engineSelection } from "./settings";
 
 type Definition = ReturnType<Parameters<PublicAPI["OnGetDynamicSetting"]>[1]>;
 // Wox 2.5.1/2.5.2 用空对象隐藏占位项；Node 宿主不接受 null，旧 SDK 未声明此返回值。
@@ -24,7 +20,6 @@ const fields = new Map(
 
 export class SettingsPage {
   private values: Record<string, string> = {};
-  private bridges = new Set<string>();
   constructor(private readonly modelsRoot: string) {}
 
   initialize(values: Record<string, string>, section: string) {
@@ -33,18 +28,13 @@ export class SettingsPage {
   }
 
   update(key: string, value: string) {
-    if (key === "ocr_provider_table") {
-      // 只判断旧桥接是否有命令，不持有或返回服务密钥、地址和程序路径。
-      this.bridges = configuredBridges(parseProviderRows(value));
-    } else if (
+    // 只缓存影响展示的选项，服务表、密钥和命令路径不进入页面状态。
+    if (
       [
         "settings_section",
         "history_mode",
         "ocr_engine",
         "windows_language",
-        "ocr_service_type",
-        "default_free_ocr_provider",
-        "default_ocr_provider",
       ].includes(key) ||
       fields.get(key)?.field.Type === "select"
     ) {
@@ -53,22 +43,11 @@ export class SettingsPage {
   }
 
   private engineStatus(): Definition {
-    const { defaultOcrProvider, allowSystemFallback, bridgeFallback } =
-      engineSelection(this.values, this.bridges, this.modelsRoot);
-    const automatic =
-      !this.values.ocr_engine || this.values.ocr_engine === "default";
-    if (
-      bridgeFallback &&
-      ["wechat_qq", "snipping_tool"].includes(defaultOcrProvider)
-    )
-      return label("engine_active_windows_app_sdk");
-    if (!automatic) return hidden;
-    return label(
-      "engine_active_" +
-        (defaultOcrProvider === "paddle_v6" && !allowSystemFallback
-          ? "v6_only"
-          : defaultOcrProvider),
+    const { defaultOcrProvider, automatic } = engineSelection(
+      this.values,
+      this.modelsRoot,
     );
+    return automatic ? label("engine_active_" + defaultOcrProvider) : hidden;
   }
 
   definition(key: string): Definition {

@@ -54,7 +54,7 @@ describe("command routing", () => {
     });
   });
 
-  test.each(["tr", "translate", "TR", "cap tr"])(
+  test.each(["tr", "TR", "cap tr"])(
     "%s captures for handoff",
     (search) => {
       expect(parseCommand(search)).toMatchObject({
@@ -75,13 +75,11 @@ describe("command routing", () => {
         source: "clipboard",
         action: "handoff",
       });
-      for (const suffix of ["tr", "translate"]) {
-        for (const query of [word + " " + suffix, suffix + " " + word]) {
-          expect(parseCommand(query)).toMatchObject({
-            source: "clipboard",
-            action: "handoff",
-          });
-        }
+      for (const query of [word + " tr", "tr " + word]) {
+        expect(parseCommand(query)).toMatchObject({
+          source: "clipboard",
+          action: "handoff",
+        });
       }
       expect(parseCommand(word + " copy", linked)).toMatchObject({
         source: "clipboard",
@@ -94,7 +92,7 @@ describe("command routing", () => {
     },
   );
 
-  test.each(["copy", "copy --run", "copy --go", "copy !"])(
+  test.each(["copy", "copy --run", "copy !"])(
     "%s never inherits handoff",
     (search) => {
       expect(parseCommand(search, linked)).toEqual({
@@ -110,17 +108,13 @@ describe("command routing", () => {
     "%s preserves spaces, quotes, case and flags inside paths",
     (prefix) => {
       const path = "C:\\Temp\\图  片\\Shot ! --go.png";
-      for (const suffix of ["tr", "translate"]) {
-        expect(
-          parseCommand(prefix + ' "' + path + '" ' + suffix + " --go"),
-        ).toEqual({
-          kind: "image",
-          source: "file",
-          action: "handoff",
-          autoRun: true,
-          filePath: path,
-        });
-      }
+      expect(parseCommand(prefix + ' "' + path + '" tr --run')).toEqual({
+        kind: "image",
+        source: "file",
+        action: "handoff",
+        autoRun: true,
+        filePath: path,
+      });
       expect(parseCommand(prefix + " " + path)).toMatchObject({
         filePath: path,
         action: "view",

@@ -9,7 +9,7 @@ import type {
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { buildTranslateHandoff } from "./commands";
-import { I18nError } from "./types";
+import { I18nError, type CapturedImage } from "./types";
 import { engineMessages } from "./engines/messages";
 
 const LUX_ID = "263fa95c-db99-4dc8-be68-784b5ae421f8";
@@ -17,8 +17,27 @@ interface Metadata {
   Installed: boolean;
   Enabled: boolean;
   Ready?: boolean;
+  Version?: string;
   TriggerKeywords: string[];
 }
+// 未知版本仍使用普通查询；不探测服务、不向目标重复发送识别文字。
+function luxProtocol(version?: string) {
+  const match = /^v?(\d+)\.(\d+)\.\d+(?:\+[\w.-]+)?$/.exec(version || "");
+  if (!match) return "unknown";
+  const major = Number(match[1]);
+  return major > 2 || (major === 2 && Number(match[2]) >= 1)
+    ? "enhanced"
+    : "legacy";
+}
+
+function ocrPrefix(target: string, rect?: CapturedImage["desktopRect"]) {
+  // 只为已知前缀附加原文分隔标记；用户的其他命令逐字保留。
+  if (!/^tr(?: +\/(?:bar|panel|copy|9|pro))*(?: +\/ocr)?$/i.test(target))
+    return target;
+  const base = target.replace(/ +\/ocr$/i, "");
+  return base + " /ocr" + (rect ? ":" + rect.join(",") : "");
+}
+
 interface ExtraAPI {
   GetDataFolder?(
     ctx: Context,
@@ -207,8 +226,16 @@ export class Host {
     prefix: string,
     text: string,
     allowed: () => Promise<boolean>,
+    {
+      luxRef,
+      desktopRect,
+    }: {
+      luxRef?: string;
+      desktopRect?: CapturedImage["desktopRect"];
+    } = {},
   ) {
-    let target = prefix.trim();
+    // 补框的收件人固定为 LuxTranslate，不能借用用户日常配置的其他目标。
+    let target = luxRef ? "tr" : prefix.trim();
     const keyword = target.split(/\s/)[0];
     if (
       !keyword ||
@@ -219,6 +246,7 @@ export class Host {
     )
       throw new I18nError("badTarget");
     // Wox 只能按插件 ID 查询安装状态，不能按任意关键词可靠推断收件人。
+    let protocol: ReturnType<typeof luxProtocol> = "unknown";
     if (keyword.toLowerCase() === "tr" && this.api.GetPluginInfo) {
       const info = await this.api.GetPluginInfo(ctx, { PluginId: LUX_ID });
       const actual = info.TriggerKeywords?.find(
@@ -228,12 +256,20 @@ export class Host {
         throw new I18nError("noTarget");
       // Wox 的触发词匹配区分大小写。只使用实际注册的拼写，避免正文落到全局搜索。
       target = actual + target.slice(keyword.length);
+      protocol = luxProtocol(info.Version);
+    }
+    if (luxRef) {
+      if (protocol !== "enhanced" || !/^[0-9a-f]{32}$/.test(luxRef))
+        throw new I18nError("noTarget");
+      target += " /ref:" + luxRef;
+    } else if (protocol === "enhanced") {
+      target = ocrPrefix(target, desktopRect);
     }
     if (!(await allowed())) return false;
     // selection 请求在 2.5.x 的 Node 转发层不携带目标关键词，不能用它传递私有选区。
-    // LuxTranslate 0.1.8 读取 Search。不要在 ContextData 中重复存放不被消费的正文。
     await this.api.ChangeQuery(ctx, buildTranslateHandoff(target, text));
     if (
+      protocol === "legacy" &&
       target.toLowerCase() === "tr" &&
       /^(?:history|his|--refresh|--config=\S+|ms|microsoft|youdao|yd|caiyun|cy|deepl|openai|claude|anthropic|deepseek|custom|llm|llm_custom|openai_compatible|(?:auto|[a-z]{2})?:[a-z]{2,4}|zh|en|ja|ko|ru|ar|auto|es|fr|de|it|pt)(?:\s|$)/i.test(
         text.trimStart(),

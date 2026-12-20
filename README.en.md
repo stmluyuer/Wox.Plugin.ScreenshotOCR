@@ -86,15 +86,17 @@ Reopen the latest successful result in this session with `ocr last`. Remember on
 
 ## Get started
 
-> This page describes **1.0.0**. Check the version on the [releases page](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases). If it only lists 0.1.0, that release does not include the workflows shown here. Use a 1.0.0 package if you have one, or [build this branch](docs/build.md).
+> Internal **1.0.1** snapshot. [Build this branch](docs/build.md). The [published plugin](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases) may differ.
 
-1. Install **Wox 2.5.1 or newer** and check that Wox can find Node.js in plugin runtime settings. Double-click `wox.plugin.screenshotocr-1.0.0.wox` and confirm installation in Wox.
+**Upgrading?** Support starts at **1.0.0**. The plugin ID stays the same, but 0.1.x is no longer supported and its settings aren't imported. [Check your engine, hotkeys and presets](docs/guide.en.md#upgrade) before your first capture.
+
+1. Install **Wox 2.5.1 or newer** and check that Wox can find Node.js in plugin runtime settings. Double-click the downloaded `.wox` file and confirm installation in Wox.
 2. On **Windows x64**, start with a supported Windows OCR language. No separate .NET installation is needed. For the engine shown here, type `ocr models` and install **PP-OCRv6 Small**. On **macOS or Linux**, [configure Tesseract or another engine](docs/guide.en.md#engines) first.
 3. Type `ocr capture` in Wox, press Enter and select the [example poster](screenshots/v2/poster-en.png). Choose a result and press <kbd>Enter</kbd> to copy it. Open Actions to locate it in the image. Cancelling or failing to read text won’t replace your clipboard with an empty string.
 
 ### Size and privacy
 
-- **9.06 MiB download** for Windows x64, 23.86 MiB unpacked, or 53.58 MiB with the optional V6 model. [Size, speed and output comparison](docs/performance.md#english)
+- **9.06 MiB download** for internal build 2.6.0 on Windows x64, 23.86 MiB unpacked, or 53.58 MiB with the optional V6 model. [Size, speed and output comparison](docs/performance.md#english)
 - Windows OCR and the bundled local engine process images on your machine. External OCR and translation services have their own data handling policies. Persistent plugin history is off by default. Wox manages its own history separately. [Data and history](docs/guide.en.md#privacy)
 
 [User guide](docs/guide.en.md) · [Troubleshooting](docs/guide.en.md#faq) · [Build from source](docs/build.md) · [MIT license](LICENSE)

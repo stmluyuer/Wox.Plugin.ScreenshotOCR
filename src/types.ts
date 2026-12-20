@@ -18,40 +18,34 @@ export interface CapturedImage {
   path: string;
   source: ImageSource;
   owned?: boolean;
+  desktopRect?: [number, number, number, number];
   fallback?: string;
 }
+
+export const bridgeProviders = ["bridge", "bridge_2", "bridge_3"] as const;
+export type BridgeProvider = (typeof bridgeProviders)[number];
 
 export type OcrProviderName =
   | "balanced"
   | "paddle_v6"
   | "paddle"
   | "windows_app_sdk"
-  | "snipping_tool"
-  | "wechat_qq"
-  | "baidu"
-  | "youdao"
-  | "volcano"
-  | "bing"
-  | "google_vision"
   | "llm"
-  | "bridge"
+  | BridgeProvider
   | "offline";
 
 export interface OcrProviderSettingsRow {
   name?: string;
-  provider?: string;
+  provider?: "llm" | BridgeProvider;
   apiKey?: string;
-  secretKey?: string;
-  appId?: string;
   baseUrl?: string;
   command?: string;
   model?: string;
-  region?: string;
 }
 
 export interface PluginSettings {
   defaultOcrProvider: OcrProviderName;
-  defaultCommand: "translate" | "capture" | "clipboard" | "copy";
+  defaultCommand: "handoff" | "capture" | "clipboard" | "copy";
   screenshotCaptureMethod: ScreenshotCaptureMethod;
   providerRows: OcrProviderSettingsRow[];
   requestTimeoutMs: number;

@@ -160,8 +160,8 @@ export class ScreenshotOCR {
               "Local default · Windows OCR if unavailable or empty",
             )
           : say(
-              "兼容旧版 · 可在设置或结果操作中单独选用",
-              "Legacy model · Choose in settings or result actions",
+              "可在设置、预设或结果操作中单独选用",
+              "Choose in settings, presets or result actions",
             );
       return {
         ...info(
@@ -223,13 +223,13 @@ export class ScreenshotOCR {
   ): Result {
     const host = this.host;
     const say = host.say;
+    const target = cmd.luxRef ? "LuxTranslate" : settings.translateQueryPrefix;
     const label =
       cmd.source === "capture"
         ? cmd.action === "copy"
           ? say("截图并复制文字", "Capture and copy text")
           : cmd.action === "handoff"
-            ? say("截图并发送到 ", "Capture and send to ") +
-              settings.translateQueryPrefix
+            ? say("截图并发送到 ", "Capture and send to ") + target
             : say("截图并查看文字", "Capture and view text")
         : cmd.source === "clipboard"
           ? say("识别剪贴板图片", "Recognize clipboard image")
@@ -241,9 +241,7 @@ export class ScreenshotOCR {
     const verbs: Record<FinishAction, string> = {
       view: say("识别并查看", "Recognize and view"),
       copy: say("识别并复制", "Recognize and copy"),
-      handoff:
-        say("识别并发送到 ", "Recognize and send to ") +
-        settings.translateQueryPrefix,
+      handoff: say("识别并发送到 ", "Recognize and send to ") + target,
     };
     const actions: ResultAction[] = [
       cmd.action,
@@ -262,6 +260,7 @@ export class ScreenshotOCR {
               files: cmd.filePath ? [cmd.filePath] : undefined,
               preset: cmd.preset,
               action: verb,
+              luxRef: verb === "handoff" ? cmd.luxRef : undefined,
               resultId: a.ResultId,
             },
             settings,
@@ -291,7 +290,7 @@ export class ScreenshotOCR {
     const order = {
       capture: "capture",
       clipboard: "cb",
-      translate: "tr",
+      handoff: "tr",
       copy: "copy",
     };
     const rows: Result[] = [];

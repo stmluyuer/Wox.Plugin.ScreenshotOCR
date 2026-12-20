@@ -37,27 +37,17 @@ async function run(
     case "offline":
       return recognizeOffline(request, signal);
     case "bridge":
+    case "bridge_2":
+    case "bridge_3":
       return recognizeBridge(
         request,
         signal,
         providerDisplayName(provider, request.providerRow),
       );
-    case "wechat_qq":
-    case "snipping_tool":
-      if (request.providerRow?.command?.trim())
-        return recognizeBridge(
-          request,
-          signal,
-          providerDisplayName(provider, request.providerRow) + " (bridge)",
-        );
-      return {
-        ...(await recognizeWindows(request, signal)),
-        fallback: "fallback_windows_bridge",
-      };
     case "llm":
       return recognizeVision(request, signal);
     default:
-      // 保留旧服务表行不代表允许使用其中未启用的厂商接口，更不能兜底发往模型。
+      // 历史结果可能包含未知引擎；重试不能擅自改用其他服务。
       throw new I18nError("engine_unavailable");
   }
 }
@@ -104,15 +94,15 @@ export function providerDisplayName(
   provider: OcrProviderName,
   row?: OcrProviderSettingsRow,
 ): string {
-  const labels: Partial<Record<OcrProviderName, string>> = {
+  const labels: Record<OcrProviderName, string> = {
     windows_app_sdk: "Windows OCR",
     paddle_v6: packs.paddle_v6.name,
     paddle: packs.paddle.name,
     balanced: "Windows OCR / PP-OCR",
-    snipping_tool: "Snipping Tool OCR",
-    wechat_qq: "WeChat/QQ OCR",
     llm: "Vision OCR",
-    bridge: "OCR Bridge",
+    bridge: "OCR Bridge 1",
+    bridge_2: "OCR Bridge 2",
+    bridge_3: "OCR Bridge 3",
     offline: "Tesseract",
   };
   return row?.name?.trim() || labels[provider] || provider;

@@ -3,8 +3,8 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "screenshot_capture_method",
-        "Label": "i18n:field_screenshot_capture_method",
+        "Key": "capture_backend",
+        "Label": "i18n:field_capture_backend",
         "DefaultValue": "wox",
         "Options": [
           { "Value": "wox", "Label": "i18n:choice_wox" },
@@ -15,18 +15,18 @@
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "auto_execute_commands",
-        "Label": "i18n:field_auto_execute_commands",
-        "Tooltip": "i18n:hint_auto_execute_commands",
+        "Key": "run_complete_commands",
+        "Label": "i18n:field_run_complete_commands",
+        "Tooltip": "i18n:hint_run_complete_commands",
         "DefaultValue": "false"
       }
     },
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "auto_recognize_selected_image",
-        "Label": "i18n:field_auto_recognize_selected_image",
-        "Tooltip": "i18n:hint_auto_recognize_selected_image",
+        "Key": "recognize_pasted_image",
+        "Label": "i18n:field_recognize_pasted_image",
+        "Tooltip": "i18n:hint_recognize_pasted_image",
         "DefaultValue": "false"
       },
       "DisabledInPlatforms": ["darwin", "linux"]
@@ -82,9 +82,9 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "request_timeout_ms",
-        "Label": "i18n:field_request_timeout_ms",
-        "Tooltip": "i18n:hint_request_timeout_ms",
+        "Key": "ocr_timeout_ms",
+        "Label": "i18n:field_ocr_timeout_ms",
+        "Tooltip": "i18n:hint_ocr_timeout_ms",
         "DefaultValue": "15000",
         "MaxLines": 1,
         "Validators": [
@@ -100,9 +100,9 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "translate_query_prefix",
-        "Label": "i18n:field_translate_query_prefix",
-        "Tooltip": "i18n:hint_translate_query_prefix",
+        "Key": "handoff_prefix",
+        "Label": "i18n:field_handoff_prefix",
+        "Tooltip": "i18n:hint_handoff_prefix",
         "DefaultValue": "tr",
         "MaxLines": 1
       }
@@ -124,9 +124,9 @@
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "auto_translate_after_ocr",
-        "Label": "i18n:field_auto_translate_after_ocr",
-        "Tooltip": "i18n:hint_auto_translate_after_ocr",
+        "Key": "auto_handoff",
+        "Label": "i18n:field_auto_handoff",
+        "Tooltip": "i18n:hint_auto_handoff",
         "DefaultValue": "false"
       }
     }
@@ -199,11 +199,8 @@
               { "Value": "offline", "Label": "i18n:provider_offline" },
               { "Value": "llm", "Label": "i18n:provider_llm" },
               { "Value": "bridge", "Label": "i18n:provider_bridge" },
-              {
-                "Value": "snipping_tool",
-                "Label": "i18n:provider_snipping_tool"
-              },
-              { "Value": "wechat_qq", "Label": "i18n:provider_wechat_qq" }
+              { "Value": "bridge_2", "Label": "i18n:provider_bridge_2" },
+              { "Value": "bridge_3", "Label": "i18n:provider_bridge_3" }
             ],
             "Group": "overrides"
           },
@@ -308,9 +305,9 @@
     {
       "Type": "table",
       "Value": {
-        "Key": "ocr_provider_table",
-        "Title": "i18n:field_ocr_provider_table",
-        "Tooltip": "i18n:hint_ocr_provider_table",
+        "Key": "external_services",
+        "Title": "i18n:field_external_services",
+        "Tooltip": "i18n:hint_external_services",
         "DefaultValue": "[]",
         "SortColumnKey": "name",
         "SortOrder": "asc",
@@ -330,11 +327,8 @@
             "SelectOptions": [
               { "Value": "llm", "Label": "i18n:provider_llm" },
               { "Value": "bridge", "Label": "i18n:provider_bridge" },
-              {
-                "Value": "snipping_tool",
-                "Label": "i18n:provider_snipping_tool"
-              },
-              { "Value": "wechat_qq", "Label": "i18n:provider_wechat_qq" }
+              { "Value": "bridge_2", "Label": "i18n:provider_bridge_2" },
+              { "Value": "bridge_3", "Label": "i18n:provider_bridge_3" }
             ],
             "Validators": [{ "Type": "not_empty", "Value": {} }]
           },

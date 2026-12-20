@@ -31,6 +31,7 @@ import {
 export interface Run {
   source: ImageSource;
   action: FinishAction;
+  luxRef?: string;
   files?: string[];
   preset?: Preset;
   repair?: { record: RecognitionRecord; index: number };
@@ -426,6 +427,8 @@ export class Workflow {
             settings.translateQueryPrefix,
             textForTarget(record, settings),
             open,
+            // 仅本次即时交接可用；不写入历史，也不在重发时复用旧选区。
+            { luxRef: run.luxRef, desktopRect: images[0].desktopRect },
           );
           record.delivery = sent ? "requested" : "superseded";
         }

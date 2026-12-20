@@ -167,7 +167,7 @@ describe.each(["fresh", "continue"])("%s", (mode) => {
   });
   test("manual capture and silent handoff do not reuse the old query; full body works without ContextData", async () => {
     w.mode = mode;
-    w.settings.auto_translate_after_ocr = "true";
+    w.settings.auto_handoff = "true";
     const [row] = await w.query("capture");
     await w.action(row);
     expect(w.input).toBe("ocr last");
@@ -197,7 +197,7 @@ describe.each(["fresh", "continue"])("%s", (mode) => {
 });
 
 test("quiet copy, cancellation, empty result and retry do not lose the previous success", async () => {
-  w.settings = { copy_notice: "false", auto_translate_after_ocr: "true" };
+  w.settings = { copy_notice: "false", auto_handoff: "true" };
   await w.hotkey("copy");
   expect(w.clipboard).toBe(body);
   expect(w.calls).toEqual(["capture:true", "copy"]);
@@ -236,10 +236,10 @@ test.each(["missing", "failed"])(
 );
 test("other prefixes receive literal text; OCR self-loop is rejected", async () => {
   w.target = false;
-  w.settings.translate_query_prefix = "find a";
+  w.settings.handoff_prefix = "find a";
   await w.hotkey("tr");
   expect(w.input).toBe("find a " + body);
-  w.settings.translate_query_prefix = "ocr tr";
+  w.settings.handoff_prefix = "ocr tr";
   await w.hotkey("tr");
   expect(w.input).toBe("ocr last");
 });
@@ -277,8 +277,8 @@ test("paste is updated in place and partial batches remain ordered, with individ
 test("auto paste stays local; external selection and implicit clipboard writes are not triggered", async () => {
   w.settings = {
     ocr_engine: "llm",
-    auto_recognize_selected_image: "true",
-    auto_translate_after_ocr: "true",
+    recognize_pasted_image: "true",
+    auto_handoff: "true",
   };
   expect(await w.query("", false, [sample])).toHaveLength(1);
   expect(w.recognize).not.toHaveBeenCalled();
@@ -308,7 +308,7 @@ test("explicit action wins over a preset; duplicate action and auto trigger shar
   expect(w.recognize).toHaveBeenCalledTimes(1);
   expect(w.calls.filter((c) => c === "copy")).toHaveLength(1);
   expect(w.calls).not.toContain("show");
-  await w.hotkey("game --go");
+  await w.hotkey("game --run");
   expect(w.recognize).toHaveBeenCalledTimes(2);
   expect(w.input.startsWith("tr ")).toBe(true);
 });

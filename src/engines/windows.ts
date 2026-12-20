@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import { modelDirectory, helperPath, packs, type ModelKey } from "./models";
-import { findProviderRow } from "../settings";
+import { isLocalOcrProvider } from "../settings";
 import type { PluginSettings } from "../types";
 type Mode = "windows_app_sdk" | "balanced" | ModelKey;
 import { I18nError, type OcrRequest, type OcrResult } from "../types";
@@ -189,18 +189,9 @@ class WindowsSession {
   }
 }
 
-export function usesNative(settings: PluginSettings) {
-  const name = settings.defaultOcrProvider;
-  return (
-    ["windows_app_sdk", "paddle", "paddle_v6", "balanced"].includes(name) ||
-    (["wechat_qq", "snipping_tool"].includes(name) &&
-      !findProviderRow(settings, name)?.command?.trim())
-  );
-}
-
 // 从按下截图快捷键到框选结束有一段自然空档。只在明确触发时启动，取消后仍按时释放。
 export function prepareWindows(settings: PluginSettings, directory: string) {
-  if (process.platform !== "win32" || !usesNative(settings)) return;
+  if (!isLocalOcrProvider(settings)) return;
   const path = helperPath(directory);
   const warm = modelDirectory(settings.modelsRoot, settings.defaultOcrProvider);
   try {

@@ -57,10 +57,6 @@ export const engineMessages: Record<string, [string, string]> = {
     "部分候选语言未安装，已使用可用的 Windows OCR 语言。",
     "Some requested languages were unavailable. Used an installed Windows OCR language.",
   ],
-  fallback_windows_bridge: [
-    "未配置兼容桥接程序，实际使用 Windows OCR。",
-    "No compatibility bridge is configured. Used Windows OCR.",
-  ],
   engine_bridge_config: [
     "请先在服务表中填写桥接程序的可执行文件路径。",
     "Enter the path to your bridge executable in the service table.",

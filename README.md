@@ -86,15 +86,17 @@ Wox 的[内置截图](https://www.woxlauncher.com/zh/features/screenshot.html)�
 
 ## 快速开始
 
-> 本页介绍 **1.0.0**。请核对[发布页](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases)中的版本；如果只有 0.1.0，它不包含本页演示的新版功能。已有 1.0.0 安装包可直接使用，否则可[从本分支打包](docs/build.md)。
+> **1.0.1** 内部开发版本，可[从本分支打包](docs/build.md)。[已发布的版本](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases)可能不同。
 
-1. 使用 **Wox 2.5.1 或更高版本**，在「设置 → 插件 → 运行时设置」确认 Node.js 可用。双击 `wox.plugin.screenshotocr-1.0.0.wox`，在 Wox 中确认安装。
+**从旧版升级？** 本项目以 **1.0.0** 为维护基线，不再兼容 0.1.x。插件 ID 不变，不迁移旧设置。首次使用前请[核对引擎、快捷键和预设](docs/guide.md#upgrade)。
+
+1. 使用 **Wox 2.5.1 或更高版本**，在「设置 → 插件 → 运行时设置」确认 Node.js 可用。双击下载的 `.wox` 安装包，在 Wox 中确认安装。
 2. **Windows x64** 有对应系统 OCR 语言即可开始，无需单独安装 .NET。想用演示中的增强引擎，输入 `ocr models`，选择 **PP-OCRv6 Small** 下载。**macOS / Linux** 请先[配置 Tesseract 或其他引擎](docs/guide.md#engines)。
 3. 在 Wox 输入 `ocr capture`，回车，框选[示例海报](screenshots/v2/poster-zh.png)。松开后选中一项按 <kbd>Enter</kbd> 复制，打开操作菜单还能定位原图。取消或识别失败不会用空文字覆盖剪贴板。
 
 ### 体积与隐私
 
-- **Windows x64 包约 9.06 MiB**，解压后 23.86 MiB；加上可选的 V6 模型共 53.58 MiB。[体积、速度与识别实测](docs/performance.md)
+- **内部实测版本 2.6.0 的 Windows x64 包为 9.06 MiB**，解压后 23.86 MiB；加上可选的 V6 模型共 53.58 MiB。[体积、速度与识别实测](docs/performance.md)
 - Windows OCR 和本地增强模型在本机处理图片。使用外部引擎或翻译服务时，数据由你选择的服务处理。插件长期历史默认关闭，Wox 本身的记录独立管理。[数据与历史](docs/guide.md#privacy)
 
 [完整指南](docs/guide.md) · [常见问题](docs/guide.md#faq) · [构建说明](docs/build.md) · [MIT 许可](LICENSE)

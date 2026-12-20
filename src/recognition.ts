@@ -291,14 +291,6 @@ export async function recognize(request: Request): Promise<RecognitionRecord> {
       format: settings.format,
       captureFallback: image.fallback,
     };
-    if (
-      (engine === "wechat_qq" || engine === "snipping_tool") &&
-      !providerRow?.command?.trim()
-    ) {
-      page.engine = "windows_app_sdk";
-      page.provider = providerDisplayName(page.engine);
-      page.fallback = "fallback_windows_bridge";
-    }
     pages.push(page);
     const scratch = join(dir, "prepared-" + i + ".png");
     try {

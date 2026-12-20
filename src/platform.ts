@@ -85,8 +85,21 @@ async function scriptImage(
     const result = JSON.parse(stdout.trim());
     if (result.status === (capture ? "cancelled" : "empty")) return null;
     // 仅将本次指定的临时文件交给清理器；脚本输出不能把别的路径标成插件所有。
-    if (result.status === "ok" && result.path === output && hasImage(output))
-      return { path: output, source, owned: true };
+    if (result.status === "ok" && result.path === output && hasImage(output)) {
+      const image: CapturedImage = { path: output, source, owned: true };
+      const rect = result.desktopRect;
+      if (
+        capture &&
+        Array.isArray(rect) &&
+        rect.length === 4 &&
+        rect.every(Number.isSafeInteger) &&
+        rect[2] > 0 &&
+        rect[3] > 0
+      ) {
+        image.desktopRect = [rect[0], rect[1], rect[2], rect[3]];
+      }
+      return image;
+    }
   } catch {
     signal?.throwIfAborted();
     // 进程异常包含完整命令行和路径，不能传入 UI 或日志。

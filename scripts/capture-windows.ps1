@@ -36,6 +36,7 @@ public sealed class WoxSnipOverlayForm : Form {
   private int hoveredButton;
   private readonly bool chinese = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
 
+  public Rectangle CaptureRect { get { return selection; } }
   public bool Completed { get; private set; }
   public bool Failed { get; private set; }
 
@@ -255,8 +256,10 @@ public sealed class WoxSnipOverlayForm : Form {
 
 try {
   # PowerShell 进程可能已有默认 DPI 模式，优先只调整当前 STA 线程。
+  $physicalCoordinates = $false
   try {
-    if ([WoxScreenshotNative]::SetThreadDpiAwarenessContext([IntPtr](-4)) -eq [IntPtr]::Zero) {
+    $physicalCoordinates = [WoxScreenshotNative]::SetThreadDpiAwarenessContext([IntPtr](-4)) -ne [IntPtr]::Zero
+    if (-not $physicalCoordinates) {
       [WoxScreenshotNative]::SetProcessDPIAware() | Out-Null
     }
   } catch {
@@ -280,7 +283,13 @@ try {
       if ($form.Failed) {
         @{ status = "error" } | ConvertTo-Json -Compress
       } elseif ($form.Completed) {
-        @{ status = "ok"; path = $OutputPath } | ConvertTo-Json -Compress
+        $result = @{ status = "ok"; path = $OutputPath }
+        # 原图按整个虚拟桌面复制。只有确认物理像素时才能把裁剪框还原成桌面坐标。
+        if ($physicalCoordinates) {
+          $rect = $form.CaptureRect
+          $result.desktopRect = @(($bounds.Left + $rect.X), ($bounds.Top + $rect.Y), $rect.Width, $rect.Height)
+        }
+        $result | ConvertTo-Json -Compress
       } else {
         @{ status = "cancelled" } | ConvertTo-Json -Compress
       }

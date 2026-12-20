@@ -1,6 +1,7 @@
 import type { Context, PublicAPI } from "@wox-launcher/wox-plugin";
 import { hasModels } from "./engines/models";
 import { reservedCommands } from "./commands";
+import { bridgeProviders } from "./types";
 import type {
   ImageMode,
   TextMode,
@@ -41,27 +42,17 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   presetErrors: [],
 };
 
-const localWindows: OcrProviderName[] = [
+const nativeEngines: OcrProviderName[] = [
   "windows_app_sdk",
-  "snipping_tool",
-  "wechat_qq",
-];
-const engines: OcrProviderName[] = [
-  ...localWindows,
   "balanced",
   "paddle_v6",
   "paddle",
-  "llm",
-  "offline",
-  "bridge",
 ];
-const knownRows: OcrProviderName[] = [
-  ...engines,
-  "baidu",
-  "youdao",
-  "volcano",
-  "bing",
-  "google_vision",
+const externalServices = ["llm", ...bridgeProviders] as const;
+const engines: OcrProviderName[] = [
+  ...nativeEngines,
+  ...externalServices,
+  "offline",
 ];
 const imageModes: ImageMode[] = [
   "adaptive",
@@ -98,12 +89,6 @@ function oneOf<T extends string>(
   return list.find((candidate) => candidate === value);
 }
 
-export function normalizeOcrProvider(value: string): OcrProviderName {
-  return oneOf(value, knownRows) ?? DEFAULT_SETTINGS.defaultOcrProvider;
-}
-export function normalizeFreeOcrProvider(value: string): OcrProviderName {
-  return oneOf(value, localWindows) ?? DEFAULT_SETTINGS.defaultOcrProvider;
-}
 export function normalizeScreenshotCaptureMethod(
   value: string,
 ): ScreenshotCaptureMethod {
@@ -128,17 +113,10 @@ export function parseProviderRows(value: string): OcrProviderSettingsRow[] {
   return (table(value) ?? []).filter(
     (row): row is OcrProviderSettingsRow =>
       isRow(row) &&
-      !!oneOf(row.provider, knownRows) &&
-      [
-        "apiKey",
-        "secretKey",
-        "baseUrl",
-        "name",
-        "command",
-        "model",
-        "appId",
-        "region",
-      ].every((key) => row[key] == null || typeof row[key] === "string"),
+      !!oneOf(row.provider, externalServices) &&
+      ["apiKey", "baseUrl", "name", "command", "model"].every(
+        (key) => row[key] == null || typeof row[key] === "string",
+      ),
   );
 }
 
@@ -241,46 +219,24 @@ function bounded(
     : fallback;
 }
 
-function resolveEngine(values: Record<string, string>): OcrProviderName {
-  // Wox 按插件 ID 存储用户值，未保存时才回查新清单。旧版的服务类型和
-  // 免配置选项现在只读，不写回用户配置，也不因非 Windows 平台自动改用云端。
-  const fallback = process.platform === "win32" ? "windows_app_sdk" : "offline";
-  if (values.ocr_engine && values.ocr_engine !== "default")
-    return oneOf(values.ocr_engine, engines) ?? fallback;
-  if (values.ocr_service_type === "llm") return "llm";
-  if (values.ocr_service_type === "free")
-    return (
-      oneOf(
-        values.default_free_ocr_provider || values.default_ocr_provider,
-        localWindows,
-      ) ?? fallback
-    );
-  return (
-    oneOf(values.default_free_ocr_provider, localWindows) ??
-    oneOf(values.default_ocr_provider, engines) ??
-    fallback
-  );
-}
-
+// Wox 按插件 ID 保存设置，无法区分重名键来自哪个版本。
+// 新版使用独立的键，不读写旧值，尤其不能据此启用外部识别或自动联动。
 const keys = [
-  "default_command",
-  "screenshot_capture_method",
-  "skip_confirm_after_selection",
-  "auto_execute_commands",
-  "auto_recognize_selected_image",
-  "auto_translate_after_ocr",
-  "translate_query_prefix",
+  "default_action",
+  "capture_backend",
+  "recognize_on_release",
+  "run_complete_commands",
+  "recognize_pasted_image",
+  "auto_handoff",
+  "handoff_prefix",
   "translation_layout",
   "copy_notice",
   "ocr_engine",
-  "ocr_service_type",
-  "default_free_ocr_provider",
-  "default_ocr_provider",
-  "ocr_provider_table",
+  "external_services",
   "windows_language",
   "offline_command",
   "offline_languages",
-  "request_timeout_ms",
+  "ocr_timeout_ms",
   "image_mode",
   "text_mode",
   "recognition_format",
@@ -301,37 +257,34 @@ export async function readSettingValues(
   );
 }
 
-export function configuredBridges(rows: OcrProviderSettingsRow[]) {
-  return new Set(
-    ["wechat_qq", "snipping_tool"].filter((provider) =>
-      rows.find((row) => row.provider === provider)?.command?.trim(),
-    ),
-  );
-}
-
 export function engineSelection(
-  v: Record<string, string>,
-  bridges: Set<string>,
+  values: Record<string, string>,
   modelsRoot?: string,
 ) {
-  let defaultOcrProvider = resolveEngine(v);
-  // 保留明确选择的服务、桥接和系统语言；只有本地默认与未配命令的旧桥接回退可升级。
-  const bridgeFallback =
-    ["wechat_qq", "snipping_tool"].includes(defaultOcrProvider) &&
-    !bridges.has(defaultOcrProvider);
-  const autoLocal =
-    (!v.ocr_engine || v.ocr_engine === "default") &&
-    ((defaultOcrProvider === "windows_app_sdk" &&
-      (v.default_free_ocr_provider || v.default_ocr_provider) !==
-        "windows_app_sdk") ||
-      bridgeFallback) &&
-    (!v.windows_language || v.windows_language.toLowerCase() === "auto");
-  const allowSystemFallback = autoLocal && hasModels(modelsRoot, "paddle_v6");
-  // 默认直接走 V6，自适应分行可省去先跑一次 Windows OCR。仅装 V5 时沿用原均衡模式。
-  if (allowSystemFallback) defaultOcrProvider = "paddle_v6";
-  else if (autoLocal && hasModels(modelsRoot, "paddle"))
-    defaultOcrProvider = "balanced";
-  return { defaultOcrProvider, allowSystemFallback, bridgeFallback };
+  const pinned = oneOf(values.ocr_engine, engines);
+  if (pinned)
+    return {
+      defaultOcrProvider: pinned,
+      allowSystemFallback: false,
+      automatic: false,
+    };
+
+  // 自动模式只选本地引擎。指定系统语言时尊重语言选择，不让模型覆盖它。
+  let defaultOcrProvider: OcrProviderName =
+    process.platform === "win32" ? "windows_app_sdk" : "offline";
+  if (
+    process.platform === "win32" &&
+    (!values.windows_language ||
+      values.windows_language.toLowerCase() === "auto")
+  ) {
+    if (hasModels(modelsRoot, "paddle_v6")) defaultOcrProvider = "paddle_v6";
+    else if (hasModels(modelsRoot, "paddle")) defaultOcrProvider = "balanced";
+  }
+  return {
+    defaultOcrProvider,
+    allowSystemFallback: defaultOcrProvider === "paddle_v6",
+    automatic: true,
+  };
 }
 
 export async function loadSettings(
@@ -347,10 +300,8 @@ export function parseSettings(
   modelsRoot?: string,
 ): PluginSettings {
   const d = DEFAULT_SETTINGS;
-  const providerRows = parseProviderRows(v.ocr_provider_table);
   const { defaultOcrProvider, allowSystemFallback } = engineSelection(
     v,
-    configuredBridges(providerRows),
     modelsRoot,
   );
   return {
@@ -358,27 +309,25 @@ export function parseSettings(
     modelsRoot,
     allowSystemFallback,
     defaultCommand:
-      oneOf(v.default_command, [
+      oneOf(v.default_action, [
         "capture",
         "clipboard",
-        "translate",
+        "handoff",
         "copy",
       ] as const) ?? d.defaultCommand,
-    screenshotCaptureMethod: normalizeScreenshotCaptureMethod(
-      v.screenshot_capture_method,
-    ),
-    providerRows,
+    screenshotCaptureMethod: normalizeScreenshotCaptureMethod(v.capture_backend),
+    providerRows: parseProviderRows(v.external_services),
     requestTimeoutMs: bounded(
-      v.request_timeout_ms,
+      v.ocr_timeout_ms,
       d.requestTimeoutMs,
       1,
       2147483647,
     ),
-    autoTranslateAfterOcr: v.auto_translate_after_ocr === "true",
-    autoExecuteCommands: v.auto_execute_commands === "true",
-    autoRecognizeSelection: v.auto_recognize_selected_image === "true",
-    skipConfirmAfterSelection: v.skip_confirm_after_selection !== "false",
-    translateQueryPrefix: v.translate_query_prefix || d.translateQueryPrefix,
+    autoTranslateAfterOcr: v.auto_handoff === "true",
+    autoExecuteCommands: v.run_complete_commands === "true",
+    autoRecognizeSelection: v.recognize_pasted_image === "true",
+    skipConfirmAfterSelection: v.recognize_on_release !== "false",
+    translateQueryPrefix: v.handoff_prefix || d.translateQueryPrefix,
     translationLayout:
       oneOf(v.translation_layout, ["auto", "paragraphs", "keep"] as const) ??
       d.translationLayout,
@@ -407,14 +356,8 @@ export function findProviderRow(
 
 export function isLocalOcrProvider(settings: PluginSettings): boolean {
   // 自动粘贴只允许内置助手。离线可执行文件和桥接是用户可改的命令，不能自动传图。
-  if (process.platform !== "win32") return false;
-  const provider = settings.defaultOcrProvider;
   return (
-    provider === "windows_app_sdk" ||
-    provider === "balanced" ||
-    provider === "paddle_v6" ||
-    provider === "paddle" ||
-    ((provider === "snipping_tool" || provider === "wechat_qq") &&
-      !findProviderRow(settings, provider)?.command?.trim())
+    process.platform === "win32" &&
+    nativeEngines.includes(settings.defaultOcrProvider)
   );
 }

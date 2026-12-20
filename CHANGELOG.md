@@ -2,9 +2,17 @@
 
 [English](CHANGELOG.en.md) · [返回首页](README.md) · [使用指南](docs/guide.md)
 
+## 1.0.1 · 内部版本
+
+**以 1.0.0 为维护基线，不再兼容 0.1.x。** 插件 ID 不变，不迁移旧设置，不清空原有配置、模型、历史或预设。升级后请先[核对识别引擎、Wox 快捷键和自定义预设](docs/guide.md#upgrade)。
+
+- 旧服务表、引擎偏好和自动联动开关不再生效。与旧版共用过存储键的九项设置独立保存，早期 2.x 测试包用户也需要按需重新设置。
+- 「自动」只选择本地识别。V6、V5 和 Windows OCR 仍可单独指定。需要外部识别时，明确配置视觉服务或选择三个独立的自定义桥接之一。桥接缺少路径时提示配置，不改用系统 OCR。
+- 发送文字统一用 `ocr tr`，不再使用 `ocr translate`。手动输入时用 `--run` 或 `!` 立即执行，移除 `--go`。Wox 静默查询快捷键不需要后缀。
+
 ## 1.0.0 · 内部版本
 
-### 从公开版 0.1.0 升级
+### 截图、取字与联动
 
 - **框选之前就能决定下一步。** 将 `ocr copy`、`ocr capture` 和 `ocr tr` 分别绑定为 Wox 静默查询快捷键。松手后直接复制、查看结果或交给指定插件。取消和识别失败不会用空文字覆盖剪贴板。
 - **选择需要的那一段。** 复制全文、段落、单行或识别出的邮箱、网址、日期等字段。有坐标时，可以从结果跳回原图检查对应位置。关闭窗口后用 `ocr last` 找回本次会话最近一次成功识别的内容。
@@ -21,8 +29,8 @@
 
 ### 安装前注意
 
-需要 **Wox 2.5.1+** 与可用的 Node.js。插件 ID 不变，沿用已保存的设置。新安装默认 `ocr` 回车后截图查看；旧用户如果希望固定发送到翻译插件，请绑定 `ocr tr`，并检查目标查询前缀。使用显式动作时，以命令为准。macOS 与 Linux 需要另配识别引擎。[快捷键与迁移](docs/guide.md#shortcuts) · [引擎](docs/guide.md#engines)
+需要 **Wox 2.5.1+** 与可用的 Node.js。默认在 `ocr` 上按回车会截图并查看结果。要固定发送，请绑定 `ocr tr` 并确认目标插件。macOS 和 Linux 需要另配识别引擎。[快捷键](docs/guide.md#shortcuts) · [引擎](docs/guide.md#engines)
 
-## 0.1.0
+## 归档
 
-[早期公开版](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases/tag/v0.1.0)。该版本的界面、安装要求与本分支不同。
+[0.1.0](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases/tag/v0.1.0) 仅供查阅，不再维护。

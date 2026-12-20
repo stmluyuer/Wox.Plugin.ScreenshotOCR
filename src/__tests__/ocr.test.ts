@@ -20,22 +20,25 @@ import type { OcrRequest } from "../types";
 
 describe("OCR provider factory", () => {
   test("creates configured providers", () => {
-    expect(createOcrProvider("baidu").name).toBe("baidu");
-    expect(createOcrProvider("youdao").name).toBe("youdao");
-    expect(createOcrProvider("volcano").name).toBe("volcano");
-    expect(createOcrProvider("bing").name).toBe("bing");
-    expect(createOcrProvider("google_vision").name).toBe("google_vision");
-    expect(createOcrProvider("llm").name).toBe("llm");
-    expect(createOcrProvider("windows_app_sdk").name).toBe("windows_app_sdk");
-    expect(createOcrProvider("snipping_tool").name).toBe("snipping_tool");
-    expect(createOcrProvider("wechat_qq").name).toBe("wechat_qq");
-    expect(createOcrProvider("offline").name).toBe("offline");
+    for (const name of [
+      "windows_app_sdk",
+      "balanced",
+      "paddle_v6",
+      "paddle",
+      "offline",
+      "llm",
+      "bridge",
+      "bridge_2",
+      "bridge_3",
+    ] as const) {
+      expect(createOcrProvider(name).name).toBe(name);
+    }
   });
 
   test("uses provider row display name when present", () => {
-    expect(providerDisplayName("baidu", { name: "My Baidu" })).toBe("My Baidu");
-    expect(providerDisplayName("snipping_tool")).toBe("Snipping Tool OCR");
-    expect(providerDisplayName("wechat_qq")).toBe("WeChat/QQ OCR");
+    expect(providerDisplayName("bridge", { name: "My OCR" })).toBe("My OCR");
+    expect(providerDisplayName("llm")).toBe("Vision OCR");
+    expect(providerDisplayName("bridge_3")).toBe("OCR Bridge 3");
     expect(providerDisplayName("offline")).toBe("Tesseract");
   });
 
@@ -121,7 +124,7 @@ describe("offline OCR", () => {
 describe("vision OCR privacy", () => {
   afterEach(() => jest.restoreAllMocks());
 
-  test("local failures and unavailable legacy providers never contact another service", async () => {
+  test("local failures and unconfigured external providers never contact another service", async () => {
     const fetchSpy = jest
       .spyOn(globalThis, "fetch")
       .mockRejectedValue(new Error());
@@ -132,8 +135,8 @@ describe("vision OCR privacy", () => {
     for (const name of [
       "offline",
       "bridge",
-      "baidu",
-      "google_vision",
+      "bridge_2",
+      "llm",
     ] as const) {
       await expect(
         createOcrProvider(name).recognize(request),
@@ -222,12 +225,6 @@ if (fixture && process.platform === "win32") {
         await createOcrProvider("windows_app_sdk").recognize(request);
       expect(bundled.text.trim()).not.toBe("");
       expect(bundled.lines?.[0].box?.width).toBeGreaterThan(0);
-      const fallback = await createOcrProvider("wechat_qq").recognize(request);
-      expect(fallback).toMatchObject({
-        text: bundled.text,
-        providerKey: "windows_app_sdk",
-        fallback: "fallback_windows_bridge",
-      });
       const bridge = await createOcrProvider("bridge").recognize({
         ...request,
         providerRow: { command: join(executableDir, "WindowsOcr.exe") },

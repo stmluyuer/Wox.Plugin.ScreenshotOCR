@@ -22,6 +22,7 @@ import { providerDisplayName } from "./ocr";
 import { findProviderRow } from "./settings";
 import {
   I18nError,
+  bridgeProviders,
   type Box,
   type RecognitionRecord,
   type PluginSettings,
@@ -216,12 +217,7 @@ export class Results {
       choices.add("windows_app_sdk");
     }
     choices.add("offline");
-    for (const key of [
-      "bridge",
-      "llm",
-      "snipping_tool",
-      "wechat_qq",
-    ] as const) {
+    for (const key of [...bridgeProviders, "llm"] as const) {
       if (findProviderRow(settings, key)) choices.add(key);
     }
     const retry = (engine: OcrProviderName, noFilter = false) => {
@@ -233,7 +229,7 @@ export class Results {
               "Send image to vision model for OCR",
             )
           : say("重新识别 · ", "Recognize again · ") +
-            providerDisplayName(engine);
+            providerDisplayName(engine, findProviderRow(settings, engine));
       return action(
         host,
         title,

@@ -1,7 +1,5 @@
 import {
   loadSettings,
-  normalizeFreeOcrProvider,
-  normalizeOcrProvider,
   normalizeScreenshotCaptureMethod,
   parseProviderRows,
   parsePresets,
@@ -46,18 +44,16 @@ describe("settings", () => {
       presets: [],
       presetErrors: [],
     });
-    expect(normalizeOcrProvider("baidu")).toBe("baidu");
-    expect(normalizeFreeOcrProvider("wechat_qq")).toBe("wechat_qq");
-    expect(normalizeFreeOcrProvider("llm")).not.toBe("llm");
     expect(normalizeScreenshotCaptureMethod("bad")).toBe("wox");
     expect(normalizeScreenshotCaptureMethod("builtin")).toBe("builtin");
   });
 
-  test("old explicit options win over current metadata defaults", async () => {
-    const row = { provider: "wechat_qq", command: "ocr.exe" };
+  test("shared plugin ID does not activate 0.1.x settings or dispatch text", async () => {
+    const row = { provider: "llm", baseUrl: "http://localhost:8080" };
     const settings = await read({
       default_command: "translate",
-      ocr_service_type: "free",
+      ocr_service_type: "llm",
+      default_ocr_provider: "llm",
       default_free_ocr_provider: "wechat_qq",
       ocr_provider_table: JSON.stringify([row]),
       screenshot_capture_method: "builtin",
@@ -68,10 +64,24 @@ describe("settings", () => {
       auto_execute_commands: "true",
       auto_recognize_selected_image: "true",
     });
-    expect(settings).toMatchObject({
-      defaultCommand: "translate",
-      defaultOcrProvider: "wechat_qq",
-      providerRows: [row],
+    expect(settings).toEqual(await read());
+    const bridge = { provider: "bridge_2", command: "ocr.exe" };
+    const configured = await read({
+      ocr_engine: "bridge_2",
+      external_services: JSON.stringify([bridge]),
+      default_action: "copy",
+      capture_backend: "builtin",
+      recognize_on_release: "false",
+      ocr_timeout_ms: "28000",
+      handoff_prefix: "other -ja",
+      auto_handoff: "true",
+      run_complete_commands: "true",
+      recognize_pasted_image: "true",
+    });
+    expect(configured).toMatchObject({
+      defaultCommand: "copy",
+      defaultOcrProvider: "bridge_2",
+      providerRows: [bridge],
       screenshotCaptureMethod: "builtin",
       skipConfirmAfterSelection: false,
       requestTimeoutMs: 28000,
@@ -80,22 +90,7 @@ describe("settings", () => {
       autoExecuteCommands: true,
       autoRecognizeSelection: true,
     });
-    expect(isLocalOcrProvider(settings)).toBe(false);
-    expect(
-      (await read({ default_ocr_provider: "llm" })).defaultOcrProvider,
-    ).toBe("llm");
-    expect(
-      (
-        await read({
-          ocr_service_type: "llm",
-          default_free_ocr_provider: "wechat_qq",
-        })
-      ).defaultOcrProvider,
-    ).toBe("llm");
-    expect(
-      (await read({ ocr_engine: "offline", ocr_service_type: "llm" }))
-        .defaultOcrProvider,
-    ).toBe("offline");
+    expect(isLocalOcrProvider(configured)).toBe(false);
   });
 
   test("non-Windows does not silently switch a local configuration to a vision service", async () => {
@@ -131,7 +126,7 @@ describe("settings", () => {
         history_mode: "bad",
         history_days: "-1",
         history_limit: "0",
-        request_timeout_ms: "x",
+        ocr_timeout_ms: "x",
       }),
     ).toMatchObject({
       historyMode: "off",
@@ -141,17 +136,16 @@ describe("settings", () => {
     });
   });
 
-  test("preserves legacy table data and rejects malformed values without logging them", () => {
+  test("only accepts supported services and rejects malformed rows without logging them", () => {
     const rows = [
-      { name: "Baidu", provider: "baidu" },
-      { provider: "snipping_tool", command: "ocr.exe" },
+      { name: "Local vision", provider: "llm" },
       { provider: "bridge", command: "example" },
     ];
     expect(
       parseProviderRows(
         JSON.stringify([
           ...rows,
-          { provider: "bad" },
+          { provider: "snipping_tool", command: "ocr.exe" },
           { provider: "llm", model: 12 },
           null,
         ]),
