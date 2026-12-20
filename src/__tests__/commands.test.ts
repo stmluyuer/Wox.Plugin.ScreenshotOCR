@@ -1,6 +1,7 @@
 import {
   buildTranslateQuery,
   buildTranslateHandoff,
+  canAutoExecute,
   parseCommand,
 } from "../commands";
 import { DEFAULT_SETTINGS, parsePresets } from "../settings";
@@ -45,7 +46,7 @@ describe("command routing", () => {
     expect(parseCommand(search)).toEqual({ kind: "help" });
   });
 
-  test.each(["cap", "capture"])("%s always opens OCR results", (search) => {
+  test.each(["capture"])("%s always opens OCR results", (search) => {
     expect(parseCommand(search, linked)).toEqual({
       kind: "image",
       source: "capture",
@@ -54,15 +55,12 @@ describe("command routing", () => {
     });
   });
 
-  test.each(["tr", "TR", "cap tr"])(
-    "%s captures for handoff",
-    (search) => {
-      expect(parseCommand(search)).toMatchObject({
-        source: "capture",
-        action: "handoff",
-      });
-    },
-  );
+  test.each(["tr", "TR", "capture tr"])("%s captures for handoff", (search) => {
+    expect(parseCommand(search)).toMatchObject({
+      source: "capture",
+      action: "handoff",
+    });
+  });
 
   test.each(["cb", "clipboard"])(
     "%s accepts either order, and explicit intent wins",
@@ -104,7 +102,7 @@ describe("command routing", () => {
     },
   );
 
-  test.each(["f", "file"])(
+  test.each(["file"])(
     "%s preserves spaces, quotes, case and flags inside paths",
     (prefix) => {
       const path = "C:\\Temp\\图  片\\Shot ! --go.png";
@@ -208,5 +206,53 @@ describe("command routing", () => {
     expect(handoff.QueryText).toBe("tr -ja " + text);
     expect(handoff).not.toHaveProperty("ContextData");
     expect(buildTranslateQuery("", "hello")).toBe("tr hello");
+  });
+});
+
+describe("automatic execution while typing", () => {
+  const settings = { ...shortcuts, autoExecuteCommands: true };
+  function automatic(search: string, config = settings) {
+    const cmd = parseCommand(search, config);
+    if (cmd.kind !== "image") throw Error("expected a valid image command");
+    return canAutoExecute(search, cmd, config);
+  }
+
+  test.each([
+    ["cb", "cb copy"],
+    ["tr", "tr cb"],
+    ["copy", "copy capture"],
+    ["capture", "capture tr"],
+    ["game", "game copy"],
+    ["code", "code view"],
+    ["文档", "文档 view"],
+    ['file "C:\\a b.png"', 'file "C:\\a b.png" tr'],
+    ["page 'image.png'", "page 'image.png' copy"],
+  ])("waits at %s and runs %s", (partial, complete) => {
+    expect(automatic(partial)).toBe(false);
+    expect(automatic(complete)).toBe(true);
+    expect(automatic(complete, shortcuts)).toBe(false);
+  });
+
+  test("a valid but extendable path cannot start recognition", () => {
+    expect(automatic("file /tmp/example.png copy")).toBe(false);
+    expect(automatic("tr file /tmp/example.png")).toBe(false);
+    expect(automatic("view file '/tmp/example.png'")).toBe(true);
+    expect(automatic('file "some name tr"')).toBe(false);
+    expect(automatic('file "some name tr" view')).toBe(true);
+  });
+
+  test("an external engine and an inherited handoff wait for explicit intent", () => {
+    const config = {
+      ...settings,
+      ...parsePresets(
+        JSON.stringify([{ ...doc, action: "default", command: "scan" }]),
+      ),
+    };
+    expect(parseCommand("scan", config)).toMatchObject({
+      action: "handoff",
+      preset: { engine: "llm" },
+    });
+    expect(automatic("scan ", config)).toBe(false);
+    expect(automatic("SCAN  COPY", config)).toBe(true);
   });
 });

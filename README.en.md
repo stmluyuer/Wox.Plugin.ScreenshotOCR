@@ -86,7 +86,7 @@ Reopen the latest successful result in this session with `ocr last`. Remember on
 
 ## Get started
 
-> Internal **1.0.1** snapshot. [Build this branch](docs/build.md). The [published plugin](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases) may differ.
+> Internal **1.0.2** snapshot. [Build this branch](docs/build.md). The [published plugin](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases) may differ.
 
 **Upgrading?** Support starts at **1.0.0**. The plugin ID stays the same, but 0.1.x is no longer supported and its settings aren't imported. [Check your engine, hotkeys and presets](docs/guide.en.md#upgrade) before your first capture.
 

@@ -26,11 +26,9 @@ const actions = new Map<string, FinishAction>([
 ]);
 const sources = new Map<string, ImageSource>([
   ["capture", "capture"],
-  ["cap", "capture"],
   ["clipboard", "clipboard"],
   ["cb", "clipboard"],
   ["file", "file"],
-  ["f", "file"],
 ]);
 
 // 包括内部恢复入口：预设名不能遮住系统命令，也不能被另一条流程误解释。
@@ -43,6 +41,10 @@ export const reservedCommands = new Set([
   "result",
   "retry",
   "models",
+  // 不把旧命令重新分配给可能外发的预设。
+  "cap",
+  "f",
+  "translate",
   "ocr",
   "截图识别",
 ]);
@@ -128,6 +130,55 @@ export function parseCommand(
     ...(filePath ? { filePath } : {}),
     ...(preset ? { preset } : {}),
   };
+}
+
+// 逐字输入时，能解析不代表用户已经说完。单个动作还可以换来源，
+// 单个来源或预设还可以换动作；即使只查看，外部引擎也可能已经拿到图片。
+export function canAutoExecute(
+  search: string,
+  cmd: Extract<OcrCommand, { kind: "image" }>,
+  settings: PluginSettings,
+): boolean {
+  if (!settings.autoExecuteCommands) return false;
+  const input = search.trim();
+  if (cmd.source !== "file") return /\s/.test(input);
+
+  // 不能用路径当前恰好存在来推断已经输完。前置动作时等到引号闭合，
+  // 后置动作时还要等到具体动作，不能用文件名末尾的 tr 等字样当作动作。
+  const actionFirst = actions.has(input.split(/\s/, 1)[0].toLowerCase());
+  return actionFirst
+    ? /^\S+\s+\S+\s+(["'])[\s\S]+\1$/.test(input)
+    : /^\S+\s+(["'])[\s\S]+\1\s+(?:tr|copy|view)$/i.test(input);
+}
+
+// 与 LuxTranslate 的翻译指令区对齐。页面操作与一次性 /ref 不属于目标配置。
+function luxOption(token: string): boolean {
+  return (
+    /^\/(?:once|read|book|write|bar|panel|copy|9|35|pro|microsoft|youdao|caiyun|deepl|via:\S+)$/i.test(
+      token,
+    ) ||
+    /^\/(?:(?:auto|zh|en|ja|ko|ru|ar|fr|de)?:)?(?:zh|en|ja|ko|ru|ar|fr|de)$/i.test(
+      token,
+    )
+  );
+}
+
+export function handoffBase(prefix: string): string | undefined {
+  if (/[\p{Cc}\p{Zl}\p{Zp}]/u.test(prefix)) return;
+  const target = prefix.trim();
+  const [keyword, ...args] = target.split(/ +/);
+  if (!keyword || /\s/.test(keyword) || /^(?:ocr|截图识别|\*)$/i.test(keyword))
+    return;
+  if (keyword.toLowerCase() !== "tr") return target;
+  // 配置里可以写分隔符，但其中的坐标不能跨截图复用。保留 /via 里标识的大小写。
+  if (
+    /^(?:\/ocr(?::-?\d+,-?\d+,\d+,\d+)?|\/text|--)$/i.test(
+      args[args.length - 1],
+    )
+  )
+    args.pop();
+  if (args.every(luxOption)) return [keyword, ...args].join(" ");
+  return;
 }
 
 export function buildTranslateQuery(prefix: string, text: string): string {

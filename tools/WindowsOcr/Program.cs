@@ -8,6 +8,11 @@ using Windows.Media.Ocr;
 using Windows.Storage;
 
 Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
+if (args is ["--guard-copy"])
+{
+    Environment.ExitCode = ClipboardGuard.Run();
+    return;
+}
 if (args is ["--install-models", var destination])
 {
     Environment.ExitCode = await ModelPack.InstallAsync(destination);

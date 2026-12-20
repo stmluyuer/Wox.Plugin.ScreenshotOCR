@@ -8,7 +8,7 @@ import type {
 } from "@wox-launcher/wox-plugin";
 import { basename, extname } from "node:path";
 import { existsSync } from "node:fs";
-import { parseCommand, type OcrCommand } from "./commands";
+import { canAutoExecute, parseCommand, type OcrCommand } from "./commands";
 import {
   getSetting,
   readSettingValues,
@@ -524,15 +524,37 @@ export class ScreenshotOCR {
         return await this.results.history(s, cmd.filter);
       if (cmd.kind === "image") {
         const row = this.runRow(query, s, cmd, key);
+        // 补框不是对外部识别的单独授权。外部服务或自定义程序须明确确认。
+        if (cmd.luxRef && !isLocalOcrProvider(s)) {
+          row.Title =
+            say(
+              "补充参考 · 确认后将图片交给 ",
+              "Capture reference · Confirm picture input for ",
+            ) + providerDisplayName(s.defaultOcrProvider);
+          return [row];
+        }
         if (
           cmd.autoRun ||
-          (s.autoExecuteCommands && (!cmd.filePath || existsSync(cmd.filePath)))
+          (canAutoExecute(search, cmd, s) &&
+            (!cmd.filePath || existsSync(cmd.filePath)))
         ) {
           return await this.automatic(ctx, query, row, key, rev);
         }
         return [row];
       }
       if (cmd.kind === "unknown") {
+        // 废弃指令只能提示，静默快捷键也不能借菜单前缀匹配执行其它动作。
+        if (
+          sessionID(ctx, query).startsWith("core-") ||
+          /^(?:cap|f|translate)(?:\s|$)/i.test(search) ||
+          /(?:^|\s)--go$/i.test(search)
+        )
+          return [
+            info(
+              say("未识别指令，未执行。", "Unknown command. Nothing was run."),
+              "ocr capture · ocr copy · ocr tr · ocr last",
+            ),
+          ];
         if (cmd.reason === "path")
           return [
             info(

@@ -1,4 +1,5 @@
 import { pageActions, textPreview } from "./preview";
+import { beginClipboardGuard, type ClipboardGuard } from "./clipboard-guard";
 import type { Context } from "@wox-launcher/wox-plugin";
 import { prepareWindows } from "./engines/windows";
 import { closeEngines } from "./ocr";
@@ -140,6 +141,7 @@ export class Workflow {
     settings: PluginSettings,
     dir: string,
     job: Flight,
+    guard?: ClipboardGuard,
   ): Promise<CapturedImage[]> {
     const { api, directory: pluginDirectory } = this.host;
     const signal = job.controller.signal;
@@ -174,6 +176,7 @@ export class Workflow {
         job.hidden = true;
         await api.HideApp(ctx);
       }
+      if (guard) await guard.ready;
       signal.throwIfAborted();
       if (run.source === "capture") {
         const image = await new WoxScreenshotProvider(config).captureRegion(
@@ -263,13 +266,18 @@ export class Workflow {
     const { host, session } = this;
     const signal = job.controller.signal;
     const epoch = this.historyGeneration;
+    // 保护在取图前开始，与选区窗口/引擎启动并行；普通查看和翻译不启动剪贴板进程。
+    const guard =
+      run.action === "copy"
+        ? beginClipboardGuard(host.directory, signal)
+        : undefined;
     let id = "";
     try {
       let images: CapturedImage[];
       let dir: string;
       try {
         ({ id, dir } = await session.allocate());
-        images = await this.acquire(ctx, run, settings, dir, job);
+        images = await this.acquire(ctx, run, settings, dir, job, guard);
       } finally {
         if (run.source === "capture") this.selecting = false;
       }
@@ -413,7 +421,24 @@ export class Workflow {
             record.delivery = "superseded";
             return;
           }
-          await host.copy(ctx, combined(record));
+          const text = combined(record);
+          const copied = await guard!.copy(text, live, () =>
+            host.copy(ctx, text),
+          );
+          if (!copied) {
+            record.delivery = "superseded";
+            if (live()) {
+              if (run.selection) await show().catch(() => false);
+              await host.notify(
+                ctx,
+                host.say(
+                  "剪贴板已变化，未覆盖。用 ocr last 取字。",
+                  "Clipboard changed. Kept the newer contents. See ocr last.",
+                ),
+              );
+            }
+            return;
+          }
           record.delivery = "copied";
           if (run.selection) await show().catch(() => false);
           if (settings.copyNotice && live())
@@ -470,6 +495,7 @@ export class Workflow {
         }
       }
     } finally {
+      guard?.close();
       if (id) await session.release(id);
     }
   }

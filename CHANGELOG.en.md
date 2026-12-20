@@ -2,6 +2,10 @@
 
 [简体中文](CHANGELOG.md) · [Home](README.en.md) · [User guide](docs/guide.en.md)
 
+## 1.0.2 · Internal build
+
+- Wait for complete commands and confirm external engines for reference captures. Automatic copy on Windows leaves newer clipboard contents alone.
+
 ## 1.0.1 · Internal build
 
 **Support starts at 1.0.0. This branch is no longer compatible with 0.1.x.** The plugin ID stays the same. No old settings are imported and no existing configuration, models, history or presets are cleared. [Check your OCR engine, Wox hotkeys and presets](docs/guide.en.md#upgrade) after upgrading.

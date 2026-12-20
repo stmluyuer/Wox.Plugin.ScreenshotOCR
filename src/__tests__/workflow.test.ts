@@ -15,7 +15,25 @@ import { I18nError, type OcrResult, type OcrRequest } from "../types";
 import * as engines from "../ocr";
 import { WindowsClipboardImageProvider } from "../platform";
 
-const sample = join(__dirname, "../../screenshots/ocr-input.png");
+// 用可控的剪贴板所有权变化模拟异步复制，不在用户桌面读写系统剪贴板。
+let mockNewClipboard = false;
+jest.mock("../clipboard-guard", () => ({
+  beginClipboardGuard: () => ({
+    ready: Promise.resolve(),
+    close() {},
+    async copy(
+      _text: string,
+      live: () => boolean,
+      copyViaHost: () => Promise<void>,
+    ) {
+      if (!live() || mockNewClipboard) return false;
+      await copyViaHost();
+      return true;
+    },
+  }),
+}));
+
+const sample = join(__dirname, "../../screenshots/v2/poster-en.png");
 const body = '   Error: 0x80070002\n\n日本語 · 中文 & $foo  a\\b "#"\n  last  ';
 const result = (text = body): OcrResult => ({
   providerName: "Windows OCR",
@@ -142,6 +160,7 @@ class Launcher {
 }
 let w: Launcher;
 beforeEach(async () => {
+  mockNewClipboard = false;
   w = new Launcher();
   await w.init();
 });
@@ -411,4 +430,26 @@ test("a repeat hotkey after selection supersedes a still processing request of t
   await first;
   expect(w.clipboard).toBe(body);
   expect(w.calls.filter((c) => c === "copy")).toHaveLength(1);
+});
+
+test("ambiguous manual queries stay idle; an intervening clipboard write wins over silent copy", async () => {
+  w.settings.run_complete_commands = "true";
+  w.settings.auto_handoff = "true";
+  w.settings.ocr_presets = JSON.stringify([
+    { name: "Game", command: "game", source: "capture", action: "handoff" },
+  ]);
+  for (const input of ["cb", "game", "capture", "tr", "copy"])
+    expect(await w.query(input)).toHaveLength(1);
+  expect(w.calls).toEqual([]);
+  const d = delayed();
+  const active = w.hotkey("copy");
+  await d.ready;
+  mockNewClipboard = true;
+  w.clipboard = "new contents";
+  d.release();
+  await active;
+  expect(w.clipboard).toBe("new contents");
+  expect(w.app.workflow.session.last?.delivery).toBe("superseded");
+  expect(w.calls).not.toContain("copy");
+  expect(w.calls).toContain("notice");
 });

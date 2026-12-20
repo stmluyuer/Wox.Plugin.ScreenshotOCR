@@ -86,7 +86,7 @@ Wox 的[内置截图](https://www.woxlauncher.com/zh/features/screenshot.html)�
 
 ## 快速开始
 
-> **1.0.1** 内部开发版本，可[从本分支打包](docs/build.md)。[已发布的版本](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases)可能不同。
+> **1.0.2** 内部开发版本，可[从本分支打包](docs/build.md)。[已发布的版本](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases)可能不同。
 
 **从旧版升级？** 本项目以 **1.0.0** 为维护基线，不再兼容 0.1.x。插件 ID 不变，不迁移旧设置。首次使用前请[核对引擎、快捷键和预设](docs/guide.md#upgrade)。
 
