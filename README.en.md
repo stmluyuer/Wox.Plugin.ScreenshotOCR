@@ -17,17 +17,11 @@
 
 <p align="center"><a href="./README.md">简体中文</a> · <strong>English</strong></p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="./screenshots/v2/hero-en.webp">
-    <img src="./screenshots/v2/capture-en.webp" width="840" alt="Selecting an observatory poster, reading the result and locating the extracted email address in the source image">
-  </picture>
-</p>
+<p align="center"><strong>1.1.0</strong> · Wox 2.5.2+ · <a href="./docs/guide.en.md#upgrade">Upgrading from an earlier version</a></p>
 
-<p align="center">
-  <sub>Need only the address? Select the email and press <kbd>Enter</kbd> to copy it.
-  <a href="./screenshots/v2/poster-en.png">Try the poster</a> · <a href="./screenshots/v2/hero-en.webp">Still image</a></sub>
-</p>
+> **Try copying just the email address.** Type `ocr capture` in Wox, press Enter and draw a box around the line below. Select the extracted address and press <kbd>Enter</kbd> to copy it.
+>
+> **Night sky observation · 19:30 · sky@example.org**
 
 ## Three shortcuts, three outcomes
 
@@ -48,55 +42,53 @@ Assign each query a hotkey in Wox and enable **silent execution**. You can also 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Keep dialogue turns separate</strong>
-      <p>Rejoin lines that belong to one sentence without flattening separate replies. Preview the text to be sent with <code>ocr last</code>.</p>
-      <a href="./screenshots/v2/dialogue-en.webp"><img src="./screenshots/v2/dialogue-en.webp" alt="Japanese narration and dialogue in the translation input preview"></a>
+      <strong>Find that email address again</strong>
+      <p>Use <code>ocr last sky</code> to find the address you just read. Already took another screenshot? Use <code>ocr last</code> to revisit recent results in this session, even with history off.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>Read a narrow column as paragraphs</strong>
-      <p>Restore spaces between English words and keep paragraph breaks. Switch back to the original lines to check a quote.</p>
-      <a href="./screenshots/v2/article-en.webp"><img src="./screenshots/v2/article-en.webp" alt="Reflowed paragraphs from an astronomy article"></a>
+      <strong>Fix a character before copying</strong>
+      <p>Is that a zero or the letter O? Locate the line on the image when coordinates are available and edit it directly. Or try another engine and <a href="docs/guide.en.md#results">compare the two readings</a>.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <strong>Work through a batch</strong>
-      <p>Type <code>ocr</code> followed by a space, then paste or drop images. Combine them in input order or choose one at a time.</p>
-      <a href="./screenshots/v2/multi-en.webp"><img src="./screenshots/v2/multi-en.webp" alt="Three image files in Wox, with options to process all or one"></a>
+      <p>Type <code>ocr</code> followed by a space, then paste or drop images. Choose <strong>Recognize all images</strong> to combine them in order. Retry a missing page to put it back in place.</p>
     </td>
     <td width="50%" valign="top">
-      <strong>Save your frequent actions</strong>
-      <p>Six common settings stay in view. Create presets for subtitles, code or receipts, each with its own recognition and output options.</p>
-      <a href="./screenshots/v2/settings-en.webp"><img src="./screenshots/v2/settings-en.webp" alt="Native Wox settings showing the active engine and common controls"></a>
+      <strong>Reuse a preset on a new image</strong>
+      <p>Have a preset for capturing game subtitles? Apply it to a pasted screenshot without drawing another box. On Windows, <code>ocr cb view</code> also reads an image straight from the clipboard.</p>
     </td>
   </tr>
 </table>
 
-### Restore a sentence without joining the next paragraph
+### Rejoin a sentence without merging the next paragraph
 
-In the [sample article](screenshots/v2/article.png), a narrow column splits one sentence across two lines. The preview restores the space between “lights” and “of” and keeps the next paragraph separate.
+Try `ocr capture` on the left column. The default translation layout tries to restore the space at the line break and keep the next paragraph separate.
 
 | Lines in the image | Text for translation |
 | --- | --- |
-| On a moonless night, walk away from the lights<br>of town and give your eyes a little time to adjust. | On a moonless night, walk away from the lights of town and give your eyes a little time to adjust. |
+| The last train leaves from<br>platform seven at midnight.<br><br>Keep your ticket. | The last train leaves from platform seven at midnight.<br><br>Keep your ticket. |
 
-Reopen the latest successful result in this session with `ocr last`. Remember only part of an address? Try `ocr last hello`. You can also send the original line breaks. [Text options](docs/guide.en.md#results) · [Try the Japanese scene](screenshots/v2/story.png)
+Use `ocr last` to compare the original with the translation preview. You can also send the original line breaks. [Text options](docs/guide.en.md#results) · [Create a preset](docs/guide.en.md#presets)
+
+**What if a sentence starts with “His”?** With LuxTranslate 1.1.0, `ocr tr` marks where the text begins so “His ticket is still on the train.” stays intact. Upgrade either plugin independently. Older receivers still get a regular `tr` query. [Translation and follow-up captures](docs/guide.en.md#translation)
 
 <a name="start" id="start"></a>
 
 ## Get started
 
-> Internal **1.0.2** snapshot. [Build this branch](docs/build.md). The [published plugin](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases) may differ.
+> Check the version on the [Releases page](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/releases) or [build from source](docs/build.md).
 
-**Upgrading?** Support starts at **1.0.0**. The plugin ID stays the same, but 0.1.x is no longer supported and its settings aren't imported. [Check your engine, hotkeys and presets](docs/guide.en.md#upgrade) before your first capture.
+**Upgrading from 0.1.x?** Earlier settings aren't imported and existing data isn't deleted. [Check your engine, shortcuts and presets](docs/guide.en.md#upgrade). If you've used an internal test build, see the same section before switching.
 
-1. Install **Wox 2.5.1 or newer** and check that Wox can find Node.js in plugin runtime settings. Double-click the downloaded `.wox` file and confirm installation in Wox.
-2. On **Windows x64**, start with a supported Windows OCR language. No separate .NET installation is needed. For the engine shown here, type `ocr models` and install **PP-OCRv6 Small**. On **macOS or Linux**, [configure Tesseract or another engine](docs/guide.en.md#engines) first.
-3. Type `ocr capture` in Wox, press Enter and select the [example poster](screenshots/v2/poster-en.png). Choose a result and press <kbd>Enter</kbd> to copy it. Open Actions to locate it in the image. Cancelling or failing to read text won’t replace your clipboard with an empty string.
+1. Install **Wox 2.5.2 or newer** and check that Wox can find Node.js in plugin runtime settings. Double-click `wox.plugin.screenshotocr.wox` and confirm installation in Wox.
+2. On **Windows x64**, start with a supported Windows OCR language. No separate .NET installation is needed. To add **PP-OCRv6 Small**, type `ocr models`. On **macOS or Linux**, [configure Tesseract or another engine](docs/guide.en.md#engines) first.
+3. Type `ocr capture` in Wox, press Enter and select some text on screen. Choose a result and press <kbd>Enter</kbd> to copy it. Cancelling or failing to read text won’t replace your clipboard with an empty string.
 
-### Size and privacy
+### Recognition and privacy
 
-- **9.06 MiB download** for internal build 2.6.0 on Windows x64, 23.86 MiB unpacked, or 53.58 MiB with the optional V6 model. [Size, speed and output comparison](docs/performance.md#english)
-- Windows OCR and the bundled local engine process images on your machine. External OCR and translation services have their own data handling policies. Persistent plugin history is off by default. Wox manages its own history separately. [Data and history](docs/guide.en.md#privacy)
+- Windows OCR and the local models process images on your machine. External OCR services may receive the image. Translation handoff sends the recognized text, not the image or its file path.
+- Persistent history is off by default. `ocr last` works only in the current session. Wox manages its own records separately. [Data and history](docs/guide.en.md#privacy)
 
 [User guide](docs/guide.en.md) · [Troubleshooting](docs/guide.en.md#faq) · [Build from source](docs/build.md) · [MIT license](LICENSE)

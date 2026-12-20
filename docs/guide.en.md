@@ -8,9 +8,9 @@
 
 ## Copy text from your screen
 
-Support starts at **1.0.0**. Check the package version before installing. The Wox store and GitHub Releases may offer different builds. If you've used an older release or a test build, read [Upgrading](#upgrade) first.
+This guide covers the **1.1.0 release line**. You can [build it from source](build.md). The Wox store and GitHub Releases may offer different versions. If you've used an older release or a test build, read [Upgrading](#upgrade) first.
 
-1. Use [Wox](https://github.com/Wox-launcher/Wox) **2.5.1 or later**. Check that Node.js is available under **Settings → Plugins → Runtime settings**. Double-click the downloaded `.wox` file and confirm the installation in the [Wox local installer](https://github.com/Wox-launcher/Wox/blob/v2.5.1/www/docs/guide/plugins/system/wpm.md).
+1. Use [Wox](https://github.com/Wox-launcher/Wox) **2.5.2 or later**. Check that Node.js is available under **Settings → Plugins → Runtime settings**. Double-click `wox.plugin.screenshotocr.wox` and confirm installation in Wox.
 2. **Windows x64:** If Windows has OCR support for your language, you're ready to go. No API key, translation plugin or extra model is needed. The bundled .NET 10 Native AOT helper includes ONNX Runtime and the required Visual C++ components. You don't need to install .NET. **macOS and Linux:** [Set up Tesseract, a bridge or a vision model](#engines) first.
 3. Enter `ocr capture` in Wox, press Enter and drag around the text. By default, recognition starts when you release the mouse button. Select **Full text** in the results, press Enter to copy and paste into your app.
 
@@ -18,19 +18,23 @@ Type just `ocr` or `截图识别` to see available actions. Press Enter to run t
 
 **Where are the settings?** Open Screenshot OCR in Wox's plugin settings. You'll always see the default action, start on mouse release, copy notification, OCR engine, text formatting and recognition history. For other controls, open **More settings → Category** and pick the group named in this guide, such as **Capture and input**. Switching groups or choosing **Collapsed** keeps your saved values.
 
-[![Screenshot OCR actions in Wox](../screenshots/v2/menu-en.webp)](../screenshots/v2/menu-en.webp)
+**Try a short query:** Type `ocr copy`, press Enter and select `Platform 7 · 19:30`. Paste it into a text editor. Then use `ocr last 19` to find the time again without another capture.
 
 <a name="upgrade" id="upgrade"></a>
 
-## Upgrading: three things to check
+## Upgrading
 
-**0.1.x is no longer supported. Its releases remain available as archives.** The plugin keeps the same ID. This change doesn't erase or rewrite existing settings, models, history or presets. It doesn't import 0.1.x settings. There's no need to uninstall or clear your data.
+**Used an internal 2.x build?** The 1.1.0 numbering starts the public release line. Wox loads the highest version for the same plugin ID. Quit Wox, move all `@2.x` test directories for this plugin outside the plugins folder as a backup, then install 1.1.0. Leave the plugin data folder alone. Skip this step if you've only used 0.1.x.
 
-1. **OCR engine:** If unsure, choose **Automatic** and review a sample with `ocr capture`. To use a vision service or bridge, enter its configuration under **External engines** and select it explicitly. The old service table cannot activate network recognition.
-2. **Wox query hotkeys:** Check the action bound to each key. Use `ocr capture` to review and `ocr copy` to copy. Confirm the receiving plugin and prefix before replacing `ocr translate` with `ocr tr`. Replace `--go` with `--run`. Silent hotkeys need neither flag.
-3. **Presets:** Check both the engine and the final action. A preset pointing to a removed engine won't run until you choose a valid one. For multiple executables, assign each a different bridge number.
+The plugin ID is unchanged. Version 1.1.0 keeps the `ocr3_` settings, presets, compatible models and `ocr-history-v3` records of internal builds 2.7 and 2.8. If you enabled automatic execution while typing, check [which commands run immediately](#shortcuts).
 
-**Used an early 2.x test build?** Nine settings shared storage keys with 0.1.x, so the plugin can't tell which version saved them. Set these again as needed: default action, capture tool, start on release, automatic command execution, automatic paste recognition, automatic handoff, target prefix, timeout and external services. The default is to capture and review without sending text. Hotkeys and presets that explicitly request a handoff still send text.
+**From 0.1.x or internal 2.6.x:** Settings from these versions are no longer compatible. The plugin doesn't import service settings, keys, permissions or presets. It leaves your old data alone and can reuse compatible local models. Wox Screenshot is the default. You can reselect the built-in selector. Check these three things:
+
+1. **OCR engine and permissions:** Review a sample with `ocr capture`. For external OCR, configure a service or bridge again under **External engines**, supply any required keys and select it explicitly.
+2. **Wox hotkeys and the receiving plugin:** Wox hotkeys aren't rewritten. Use `ocr capture` to review or `ocr copy` to copy. Confirm the target plugin and prefix before replacing `ocr translate` with `ocr tr`. Replace `cap`, `f`, and `--go` with `capture`, `file`, and `--run`, respectively. Silent hotkeys don't need a suffix.
+3. **Presets and automatic actions:** Recreate the presets you need. Automatic execution while typing, recognition on paste and handoff when no action is specified all start off. A hotkey explicitly bound to `ocr tr` still requests a handoff.
+
+Entries from 2.6.x won't appear in `ocr history`. **Clearing history removes records shared with the internal 2.7 and 2.8 builds.** It leaves earlier records alone. [History and privacy](#privacy)
 
 <a name="shortcuts" id="shortcuts"></a>
 
@@ -41,12 +45,26 @@ In Wox, add a query hotkey for each action you want. Choose your own keys, enter
 | Goal | Query | After you select a region |
 | --- | --- | --- |
 | Paste into another app | `ocr copy` | Copies the text, not the image. Turn off **Notify after quick copy** to suppress the notice. |
-| Check the text first | `ocr capture` or `ocr cap` | Opens the results so you can pick the full text, a paragraph, a line or a field. |
+| Check the text first | `ocr capture` | Opens the results so you can pick the full text, a paragraph, a line or a field. |
 | Send text to another plugin | `ocr tr` | Passes the text to the [target plugin](#translation). Set up the target first. |
 
 Canceling a capture, getting no text or encountering an OCR error won't overwrite your clipboard with empty text. Turn off **Start on mouse release** to adjust the selection before confirming. The default capture tool is Wox Screenshot. Windows users can also choose the built-in selector under **Capture and input → Capture tool**.
 
-**Skip Enter when typing a command:** Add a space and `--run` or `!` at the end, as in `ocr cb copy --run`. Alternatively, enable **Run complete commands as you type** under **Capture and input**. Leave it off if you often add a path or action after an already valid command.
+**Copied something else while waiting on Windows?** The plugin keeps the newer clipboard content. Use `ocr last` to recover the recognized text and copy it when you're ready.
+
+### Skip Enter when typing a command
+
+To run an OCR query immediately just this once, add a space and `--run` or `!` at the end, as in `ocr cb copy --run`. Silent Wox hotkeys still work with the short queries above.
+
+With **Capture and input → Run complete commands as you type** enabled, type both a **source and an action**. For files, put quotes around the entire path, even if it contains no spaces:
+
+| Waits for Enter or more input | Runs automatically |
+| --- | --- |
+| `ocr copy` or `ocr capture` | `ocr capture copy` |
+| `ocr cb` | `ocr cb view` |
+| `ocr file "C:\Docs\page.png"` | `ocr file "C:\Docs\page.png" tr` |
+
+A preset name alone also waits. For example, after creating the `game` preset below, type `ocr game copy` to request a copy explicitly.
 
 <a name="input" id="input"></a>
 
@@ -57,7 +75,8 @@ Canceling a capture, getting no text or encountering an OCR error won't overwrit
 In Wox, enter `ocr` followed by one space and no filter. Press `Ctrl+V` (`Cmd+V` on macOS) or drag image files onto it. You can also select images in Explorer and run a Wox file selection query.
 
 - **One image:** Preview it, then choose whether to view, copy or send the text. Choose **Open results** from the action menu to inspect individual lines. On Windows, **Capture and input → Automatically recognize a single pasted or dropped image** is off by default. It only runs the bundled helper (Windows OCR, Balanced or either PP-OCR model), never Tesseract, a bridge or a vision service.
-- **Several images:** Pick an image or choose **Recognize all images**. The combined text follows input order. If some images fail, you get a chance to review the results instead of automatically copying or sending incomplete text. Retry the failed image to put its text back in the right place.
+- **Several images:** Pick an image or choose **Recognize all images**. The combined text follows input order. The plugin flags missing pages instead of automatically copying or sending incomplete text. Each page keeps its place, even if it takes several retries to read it.
+- **Already have a preset?** Choose a [preset](#presets) from the image's action menu or from its result after recognition. It uses the current image instead of starting a new capture or reading the clipboard. The preset's engine, formatting and final action still apply. Check whether these will share the image with an external engine or send text to another plugin.
 
 File selection queries accept PNG, JPEG/JFIF, BMP, GIF, WebP, TIFF, HEIC, HEIF and AVIF files. Your engine must also be able to read the image. PDFs aren't image files.
 
@@ -68,24 +87,31 @@ File selection queries accept PNG, JPEG/JFIF, BMP, GIF, WebP, TIFF, HEIC, HEIF a
 | Clipboard image (Windows only) | `ocr cb` or `ocr clipboard` | Shows the text by default. |
 | Clipboard image (Windows only) | `ocr cb tr` or `ocr tr cb` | Sends the text to the target plugin. |
 | Image file | `ocr file "C:\Docs\page 1.png" view` | Opens the results. Quote paths containing spaces. |
-| Image file | `ocr f "C:\Docs\page 1.png" tr` | Sends the text. `f` is short for `file`. |
+| Image file | `ocr file "C:\Docs\page 1.png" tr` | Sends only recognized text. |
 
 Replace the sample path with your own. The actions are `view`, `copy` and `tr` (send). **An explicit action overrides the preset, and the preset overrides global settings.** The **Translation handoff → Send text when no action is specified** switch only affects clipboard commands, file commands and presets without an action. On its own, `ocr capture` explicitly asks to view the text, so this switch won't send it.
 
-<details><summary>How three images become one result</summary><p><img src="../screenshots/v2/batch-en.webp" width="840" alt="How three images become one result"></p></details>
+For example, drop three pages of a manual into Wox in order and choose **Recognize all images**. If the second page fails, retry it in the results before copying the full text.
 
 <a name="results" id="results"></a>
 
 ## Find, filter and check results
 
-**Already switched windows?** Enter `ocr last` to reopen the most recent successful result in this plugin session, even if you copied or sent it directly. Try `ocr last 404` to filter the results. To find text across sessions, enable [recognition history](#privacy) beforehand.
+**Already switched windows?** Enter `ocr last` to reopen the latest successful result, even if you copied or sent it directly. Try `ocr last 404` to filter that result. Under **Recent in this session**, pick an earlier result from the last five successes, including the current one. To find text across sessions, enable [recognition history](#privacy) beforehand.
+
+**Just read several images?** Choose **Open results** on the item you want. You'll get that item's text even if another image finished later.
 
 - **Copy just the part you need.** Select a paragraph, line or extracted item and press Enter. The plugin can pick out URLs, email addresses, paths, IP addresses, numbers, error codes, dates, times and colors. These are text suggestions. The plugin won't open links or run commands.
 - **Read a long preview.** If Wox skips the middle, use **Next text page** and **Previous text page** in the action menu. Paging only changes the preview. Copy and send still use the entire selected item.
 - **Check a character.** Open the source image from the action menu. If the image is available and the engine returned coordinates, you can locate the text on the image. When formatting changes the text, select **Original text** to compare or copy the engine output.
-- **Try again.** If the image is still available, use the action menu on the full text or the relevant image to switch engines or **Retry without filters**. A retry shows the new result without repeating the original copy or send action. If the entire attempt failed, `ocr retry` opens the retry options.
 
-[![Results showing text, time, link and email address](../screenshots/v2/text-en.webp)](../screenshots/v2/poster-en.png)
+### Correct a character or try another engine
+
+**Know the right spelling?** Select the full text, a field, paragraph or line and edit it from the action menu. If the engine mistook a letter `O` for a zero in an email address, edit just that address. For a batch, make corrections one page at a time.
+
+**Unsure which reading is right?** If the image is still available, choose another engine from the action menu on the full text or the page. If the text changes, compare the two readings before accepting the new one. You can undo an edit or a change of version. These actions affect only the session copy, not saved history. Retrying doesn't repeat the original copy or send action.
+
+**No text at all?** Use `ocr retry` if the whole attempt failed. For a missing page, retry that page in the batch. **Retry without filters** isn't offered if filters were already off. Check the notices on retry options: a vision service receives the image and a custom bridge can read it, even if you're only viewing results.
 
 ### Change formatting without running OCR again
 
@@ -112,6 +138,27 @@ Local PP-OCR also checks letter shapes, spacing and baselines to distinguish sim
 2. For a different plugin, set **Translation handoff → Target query prefix** to its keyword and any arguments. Test the prefix manually so you know which plugin will receive the text. Leaving it blank selects `tr`. Don't use Screenshot OCR's own keywords.
 3. Run `ocr tr` and select a region, or send selected text from the results menu. Screenshot OCR keeps the result in the current session before putting the prefix and text into a Wox query. It doesn't use the clipboard or pass the image to the target.
 
+### How the two plugins work together
+
+You can install and upgrade the plugins independently. With the default `tr` target, Screenshot OCR picks the query format for you.
+
+| Situation | What Wox receives |
+| --- | --- |
+| LuxTranslate 1.1.x or internal builds 2.1–2.3 are ready and the keyword matches | For example, `tr /ocr His train leaves at seven.` Everything after `/ocr` is recognized text, so “His” isn't a history command. |
+| The target prefix includes options such as `tr /once /bar` or `tr /panel` | With a compatible receiver, the options go before the text marker, as in `tr /once /bar /ocr His train leaves at seven.` You don't need to add `/ocr` yourself. |
+| The built-in selector has reliable physical desktop coordinates | An immediate handoff can include the capture area: `tr /ocr:-640,120,480,160 His train leaves at seven.` The numbers are X, Y, width and height in pixels. A second monitor can have a negative origin. |
+| The target is older or its version is unknown | A regular query: `tr His train leaves at seven.` If Wox reports the target is unavailable or the keyword doesn't match, the plugin stops and keeps the text in `ocr last`. |
+
+Wox Screenshot, clipboard images, files and history don't supply a reliable current desktop selection. The plugin never guesses it from OCR line positions. It doesn't pass the screenshot or its path, repeat recognition or contact an online service to check compatibility.
+
+### Add context to one translation
+
+With both plugins on the 1.1 line, start a follow-up capture from a LuxTranslate result and select the text that explains the original. Only the translation that requested it gets the extra context, even if you've configured a different everyday target.
+
+Mixed installations with internal 2.x builds may require manual handoff. Copy the recognized text, enter `tr /attach` in LuxTranslate and paste it there. Ordinary captures don't count as references.
+
+If OCR fails, use `ocr retry`. Review the result and choose to send it back to LuxTranslate as context within 90 seconds of starting the follow-up. The retry itself doesn't send anything. Expired requests get no text. Start another follow-up from the translation if needed. Canceling sends nothing, and regular captures never count as follow-ups.
+
 ### Join wrapped lines or keep the original breaks
 
 With **Checked fields** and the default `tr` target, the plugin joins lines within paragraphs when you send the full text, one image's text or a paragraph. For example, `open the` followed by `settings` on the next line can become `open the settings`. Chinese and Japanese text usually joins without an extra space. This doesn't change what you copy or see in `ocr last`.
@@ -122,13 +169,15 @@ With **Checked fields** and the default `tr` target, the plugin joins lines with
 
 The plugin evaluates each image separately. It uses line positions, spacing, punctuation and script, or just text clues if coordinates are unreliable. It tries to preserve lists, code, fields, paragraph breaks and dialogue, including Japanese lists marked with middle dots, speaker labels and quotes within a sentence. Reflow doesn't run OCR again or call a translation service.
 
-<details><summary>Japanese dialogue: from image to paragraphs</summary><p><img src="../screenshots/v2/reflow-en.webp" width="840" alt="Japanese dialogue: from image to paragraphs"></p></details>
+For example, “The doors open” and “at seven.” may be two lines of one sentence. Use `ocr capture`, then compare the layouts in `ocr last`. For separate menu items, choose **Send as displayed to…** instead.
 
 <a name="presets" id="presets"></a>
 
 ## Save a preset for a recurring task
 
-Add a row under **Custom presets → Recognition presets**. Give it a name, command, input and action. **Enter just the command name, such as `game`, without `ocr`.** Expand **Override recognition settings** to customize the engine, preprocessing, format, text formatting and selection confirmation. Unspecified options use global settings.
+Add a row under **Custom presets → Recognition presets**. Give it a name, command, input and action. **Enter just the command name, such as `game`, without `ocr`.** Expand **Recognition and handoff settings** to customize the engine, preprocessing, format, text formatting and selection confirmation. Unspecified options use global settings.
+
+You can also set **Target query prefix** and **Layout before sending** for one preset. For Japanese dialogue, for example, use `tr /once /ja:zh` to translate into Chinese and choose **Send as displayed**. Other presets can still use the global target and layout. A blank preset prefix **inherits the global target**, which might not be `tr`. These options won't turn a view or copy action into a send action.
 
 | Example query | Input → Action | Overrides |
 | --- | --- | --- |
@@ -210,7 +259,7 @@ If a selected bridge has no executable path, the plugin asks you to configure it
 `ocr last` works only in the current plugin session, even with history off. To retrieve text after a restart, change **Recognition history** from **Off** (the default) to **Text only** or **Text and images**. Text-only records can't restore the image. Browse with `ocr history` or search with a query like `ocr history 404`.
 
 - **Retention:** Once history is enabled, use **History and privacy** to set the entry limit (1–1,000, default 50) and retention in days (0–3,650, default 30). With zero days, the entry limit still applies.
-- **Location:** Records are unencrypted local files in `ocr-history-v1` under the Wox plugin data directory. If Wox doesn't supply one, the fallback is `~/.wox-screenshot-ocr/ocr-history-v1`.
+- **Location:** Records are unencrypted local files in `ocr-history-v3` under the Wox plugin data directory. The `v3` suffix identifies the storage format, not the plugin version. Version 1.1.0 shares this directory with internal builds 2.7 and 2.8. Search, automatic cleanup and manual deletion apply only to that directory. The plugin doesn't import or delete older entries in `ocr-history-v1`.
 - **Deletion:** Use `ocr history` to delete individual entries or clear all records. Turning history off only hides previous entries. You can still clear them. Switching to **Text only** doesn't remove previously stored images. Deletion affects only the plugin's saved copies, not your source files.
 
 **For sensitive images**, explicitly choose a local engine and a view or copy action. Check for engine overrides in presets. A vision service receives the image, a bridge can read it, and a target plugin receives the text you send. The history switch doesn't control Wox's screenshot, clipboard or query history or anything the target plugin records.
@@ -229,6 +278,6 @@ Verify the model in `ocr models`, then check **OCR engine**, **Windows OCR langu
 Try fewer Tesseract languages or increase **Recognition and layout → OCR timeout (ms)** from the default `15000` using a positive integer. The Windows helper warms up during selection and handles long text in parallel batches at the original resolution. It normally exits after about one idle minute, extended to three or five minutes after repeated use. If processing takes about 850 ms or more after capture, or delivery fails, Wox may log stage timings and status locally. Those timing entries don't include images, text or paths.
 
 **Why did the translator miss text or fail to translate?**  
-Opening a Wox query doesn't confirm successful translation. The target may limit input length or interpret a leading `history`, `his`, service alias or language code as a command. Check the complete text in `ocr last`, then send smaller sections or copy it. If the target didn't open, try its keyword manually and check **Target query prefix**.
+Opening a Wox query doesn't confirm successful translation. The target may limit input length. Older receivers may interpret a leading `history`, `his`, service alias or language code as a command in a regular query. Check the complete text in `ocr last`, then send smaller sections or copy it. If the target didn't open, try its keyword manually and check **Target query prefix**.
 
 [Back to the start](#start) · [Back to the README](../README.en.md) · [Report an issue](https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR/issues)

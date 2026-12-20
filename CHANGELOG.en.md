@@ -2,38 +2,26 @@
 
 [简体中文](CHANGELOG.md) · [Home](README.en.md) · [User guide](docs/guide.en.md)
 
-## 1.0.2 · Internal build
+## 1.1.0 · Unreleased
 
-- Wait for complete commands and confirm external engines for reference captures. Automatic copy on Windows leaves newer clipboard contents alone.
+Changes since 0.1.0. Earlier 2.x numbers identified internal test builds, not public releases.
 
-## 1.0.1 · Internal build
+### Capture and use the text
 
-**Support starts at 1.0.0. This branch is no longer compatible with 0.1.x.** The plugin ID stays the same. No old settings are imported and no existing configuration, models, history or presets are cleared. [Check your OCR engine, Wox hotkeys and presets](docs/guide.en.md#upgrade) after upgrading.
+- **Pick the action before capturing.** Bind `ocr copy`, `ocr capture` and `ocr tr` to separate silent Wox shortcuts for copying, reviewing and sending text. Cancellation and failed recognition never copy empty text. On Windows, automatic copy also leaves newer clipboard contents alone.
+- **Review and correct.** Use `ocr last` to revisit the last five successful results. Copy or edit the full text, a page, paragraph, line or field. Locate text in the image when coordinates are available. Compare a second recognition before choosing a version. Changes are reversible, never resend automatically and don't alter saved history.
+- **Paste, drop and process batches.** Each result opens the right image. Missing pages are marked and retries preserve the original order. Apply presets before or after recognition. Changing only layout or destination can reuse the text.
+- **Translate a capture.** Join wrapped lines within paragraphs while keeping dialogue, options and lists separate. Set a destination and layout per preset. LuxTranslate 1.1.0 distinguishes text from commands. Retry a failed follow-up, edit the text and return it within the original 90-second window. Ordinary captures never count as references. Older receivers can still use regular `tr` queries.
 
-- Old service tables, engine preferences and automatic handoff settings no longer take effect. Nine settings now have separate storage keys. If you used an early 2.x test build, set those options again as needed.
-- Automatic selects local OCR only. You can still pin V6, V5 or Windows OCR. To use an external engine, configure a vision service or one of three independent custom bridges. A missing bridge path now prompts for configuration instead of switching to Windows OCR.
-- Use `ocr tr` instead of `ocr translate` to send text. For immediate execution use `--run` or `!` instead of `--go`. Silent Wox query hotkeys don't need a suffix.
+### Recognition and settings
 
-## 1.0.0 · Internal build
-
-### Capture, review and handoff
-
-- **Pick an action before you capture.** Bind `ocr copy`, `ocr capture` and `ocr tr` to separate silent Wox query hotkeys. Release the mouse to copy, review, or hand off text. Cancelling or failing to recognize text does not replace your clipboard with an empty string.
-- **Take just the part you need.** Select the full text, a paragraph, one line, or a field such as an email address, URL or date. Jump back to the matching area of the image when the engine supplies coordinates. Reopen the last successful result in this session with `ocr last`.
-- **Paste, drop or process a batch.** Recognize several images in input order. Retry a single failed image without repeating the whole batch.
-- **Recognize locally.** On Windows x64, use Windows OCR or install PP-OCRv6 Small or PP-OCRv5 Mobile with `ocr models`. Pin an engine or rerun an image using a different engine.
-- **Rejoin wrapped text before translation.** Preview the outgoing paragraphs alongside the original line breaks with `ocr last`. The receiving plugin translates the text. Lists and dialogue retain their own boundaries where possible.
-- **Save presets for repeat tasks.** Choose the source, recognition options and final action. Local history across sessions is optional and off by default.
-
-### Changes in 1.0
-
-- The Native AOT Windows helper runs without a separate .NET installation. The package went from 43.15 MiB in the 2.5.0 test build to 9.06 MiB. See the [same-machine comparison](docs/performance.md#english) for latency, memory, output parity and limitations.
-- Six common settings stay visible. Open advanced options by category without resetting hidden values.
-- Fixed a possible HTTP 403 when fetching enhanced models. Reinstalling verifies the files and repairs only missing or damaged components.
+- **Local recognition.** On Windows x64 use Windows OCR, or install PP-OCRv6 Small and PP-OCRv5 Mobile with `ocr models`. Automatic mode stays local. Vision services and three custom bridges require explicit configuration. Retries identify external destinations and only offer to disable filters when one was applied.
+- **Native AOT on Windows** removes the need for a separate .NET installation. Fixed a possible HTTP 403 during model downloads. Reinstalling repairs only missing or damaged files. See the [internal build comparison](docs/performance.md#english) for package size, latency, memory and OCR results.
+- **Six common settings** stay visible. Other options open by category. Saved history, automatic execution while typing, recognition on paste and automatic handoff default to off. Automatic execution while typing requires a source, an action and quotes around file paths. Silent shortcuts, `--run` and `!` still work directly.
 
 ### Before upgrading
 
-Use **Wox 2.5.1+** with Node.js available. By default, pressing Enter on `ocr` starts a capture for review. To always send the text, bind `ocr tr` and confirm the receiving plugin. macOS and Linux require a separately configured engine. [Hotkeys](docs/guide.en.md#shortcuts) · [Engine setup](docs/guide.en.md#engines)
+Requires **Wox 2.5.2+ and Node.js**. The plugin ID is unchanged. Existing data stays in place, but 0.1.x settings, permissions and presets are not imported. Check engines, shortcuts and presets. Use `ocr tr` instead of `ocr translate` and `--run` instead of `--go`. On macOS and Linux, configure an OCR engine separately. If you used an internal test build, see [switching versions](docs/guide.en.md#upgrade).
 
 ## Archive
 
