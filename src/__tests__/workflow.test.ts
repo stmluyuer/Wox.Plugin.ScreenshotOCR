@@ -50,6 +50,7 @@ class Launcher {
   calls: string[] = [];
   output: UpdatableResult[] = [];
   target = true;
+  luxVersion?: string;
   stale = false;
   rejectPush = false;
   cancel = false;
@@ -58,6 +59,8 @@ class Launcher {
   id = 0;
   root = "";
   settings: Record<string, string> = {};
+  private onChanged?: (ctx: Context, key: string, value: string) => void;
+  private lastSettings: Record<string, string> = {};
   recognize = jest.fn<Promise<OcrResult>, [OcrRequest]>(async () => result());
   constructor(public mode = "fresh") {}
   async init() {
@@ -68,8 +71,17 @@ class Launcher {
     const api = {
       GetSetting: async (_: Context, key: string) => this.settings[key] ?? "",
       GetTranslation: async () => "zh",
+      GetTriggerKeywords: async () => ({ TriggerKeywords: ["ocr"] }),
+      ShowToastMsg: async () => ({ Success: false }),
+      OnSettingChanged: async (_: Context, cb: typeof this.onChanged) => {
+        this.onChanged = cb;
+      },
+      OnGetDynamicSetting: async () => {},
+      OnLeavePluginQuery: async () => {},
+      OnUnload: async () => {},
       GetDataFolder: async () => ({ Success: true, Path: this.root }),
       GetPluginInfo: async () => ({
+        Version: this.luxVersion,
         Installed: this.target,
         Enabled: this.target,
         Ready: this.target,
@@ -123,6 +135,14 @@ class Launcher {
     } as unknown as PluginInitParams);
   }
   async query(search: string, silent = false, files?: string[]) {
+    for (const key of new Set([
+      ...Object.keys(this.lastSettings),
+      ...Object.keys(this.settings),
+    ])) {
+      if (this.lastSettings[key] !== this.settings[key])
+        this.onChanged?.(ctx(), key, this.settings[key] ?? "");
+    }
+    this.lastSettings = { ...this.settings };
     this.id++;
     if (!silent) {
       this.visible = true;
@@ -186,7 +206,7 @@ describe.each(["fresh", "continue"])("%s", (mode) => {
   });
   test("manual capture and silent handoff do not reuse the old query; full body works without ContextData", async () => {
     w.mode = mode;
-    w.settings.auto_handoff = "true";
+    w.settings.ocr3_auto_handoff = "true";
     const [row] = await w.query("capture");
     await w.action(row);
     expect(w.input).toBe("ocr last");
@@ -216,7 +236,7 @@ describe.each(["fresh", "continue"])("%s", (mode) => {
 });
 
 test("quiet copy, cancellation, empty result and retry do not lose the previous success", async () => {
-  w.settings = { copy_notice: "false", auto_handoff: "true" };
+  w.settings = { ocr3_copy_notice: "false", ocr3_auto_handoff: "true" };
   await w.hotkey("copy");
   expect(w.clipboard).toBe(body);
   expect(w.calls).toEqual(["capture:true", "copy"]);
@@ -255,10 +275,10 @@ test.each(["missing", "failed"])(
 );
 test("other prefixes receive literal text; OCR self-loop is rejected", async () => {
   w.target = false;
-  w.settings.handoff_prefix = "find a";
+  w.settings.ocr3_handoff_prefix = "find a";
   await w.hotkey("tr");
   expect(w.input).toBe("find a " + body);
-  w.settings.handoff_prefix = "ocr tr";
+  w.settings.ocr3_handoff_prefix = "ocr tr";
   await w.hotkey("tr");
   expect(w.input).toBe("ocr last");
 });
@@ -295,14 +315,14 @@ test("paste is updated in place and partial batches remain ordered, with individ
 });
 test("auto paste stays local; external selection and implicit clipboard writes are not triggered", async () => {
   w.settings = {
-    ocr_engine: "llm",
-    recognize_pasted_image: "true",
-    auto_handoff: "true",
+    ocr3_engine: "llm",
+    ocr3_recognize_pasted_image: "true",
+    ocr3_auto_handoff: "true",
   };
   expect(await w.query("", false, [sample])).toHaveLength(1);
   expect(w.recognize).not.toHaveBeenCalled();
   if (process.platform === "win32") {
-    w.settings.ocr_engine = "windows_app_sdk";
+    w.settings.ocr3_engine = "windows_app_sdk";
     expect(await w.query("", false, [sample])).toEqual([]);
     await w.app.workflow.settled();
     expect(w.output[w.output.length - 1]?.Preview?.PreviewData).toBe(body);
@@ -311,7 +331,7 @@ test("auto paste stays local; external selection and implicit clipboard writes a
 });
 test("explicit action wins over a preset; duplicate action and auto trigger share one capture", async () => {
   w.settings = {
-    ocr_presets: JSON.stringify([
+    ocr3_presets: JSON.stringify([
       {
         name: "Game",
         source: "capture",
@@ -332,7 +352,7 @@ test("explicit action wins over a preset; duplicate action and auto trigger shar
   expect(w.input.startsWith("tr ")).toBe(true);
 });
 test("clipboard combinations, reformatting, highlighting and history do not rerun OCR", async () => {
-  w.settings.history_mode = "images";
+  w.settings.ocr3_history_mode = "images";
   jest
     .spyOn(WindowsClipboardImageProvider.prototype, "readImage")
     .mockResolvedValue({ path: sample, source: "clipboard" });
@@ -433,9 +453,9 @@ test("a repeat hotkey after selection supersedes a still processing request of t
 });
 
 test("ambiguous manual queries stay idle; an intervening clipboard write wins over silent copy", async () => {
-  w.settings.run_complete_commands = "true";
-  w.settings.auto_handoff = "true";
-  w.settings.ocr_presets = JSON.stringify([
+  w.settings.ocr3_run_complete_commands = "true";
+  w.settings.ocr3_auto_handoff = "true";
+  w.settings.ocr3_presets = JSON.stringify([
     { name: "Game", command: "game", source: "capture", action: "handoff" },
   ]);
   for (const input of ["cb", "game", "capture", "tr", "copy"])

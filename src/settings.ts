@@ -1,6 +1,6 @@
 import type { Context, PublicAPI } from "@wox-launcher/wox-plugin";
 import { hasModels } from "./engines/models";
-import { reservedCommands } from "./commands";
+import { handoffBase, reservedCommands } from "./commands";
 import { bridgeProviders } from "./types";
 import type {
   ImageMode,
@@ -81,6 +81,7 @@ const formats: RecognitionFormat[] = [
 ];
 const sources: ImageSource[] = ["capture", "clipboard", "file"];
 const actions: FinishAction[] = ["view", "copy", "handoff"];
+const translationLayouts = ["auto", "paragraphs", "keep"] as const;
 
 function oneOf<T extends string>(
   value: unknown,
@@ -153,6 +154,13 @@ function readPreset(row: unknown): Preset | undefined {
   const imageMode = choice(row.imageMode, imageModes);
   const textMode = choice(row.textMode, textModes);
   const format = choice(row.format, formats);
+  const translationLayout = choice(row.translationLayout, translationLayouts);
+  const prefix = row.translateQueryPrefix;
+  if (
+    prefix != null &&
+    (typeof prefix !== "string" || (prefix.trim() && !handoffBase(prefix)))
+  )
+    return;
   const confirm = choice(
     typeof row.skipConfirm === "boolean"
       ? String(row.skipConfirm)
@@ -166,6 +174,9 @@ function readPreset(row: unknown): Preset | undefined {
   if (imageMode) preset.imageMode = imageMode;
   if (textMode) preset.textMode = textMode;
   if (format) preset.format = format;
+  if (translationLayout) preset.translationLayout = translationLayout;
+  if (typeof prefix === "string" && prefix.trim())
+    preset.translateQueryPrefix = prefix.trim();
   if (confirm) preset.skipConfirm = confirm === "true";
   return preset;
 }
@@ -222,28 +233,28 @@ function bounded(
 // Wox 按插件 ID 保存设置，无法区分重名键来自哪个版本。
 // 新版使用独立的键，不读写旧值，尤其不能据此启用外部识别或自动联动。
 const keys = [
-  "default_action",
-  "capture_backend",
-  "recognize_on_release",
-  "run_complete_commands",
-  "recognize_pasted_image",
-  "auto_handoff",
-  "handoff_prefix",
-  "translation_layout",
-  "copy_notice",
-  "ocr_engine",
-  "external_services",
-  "windows_language",
-  "offline_command",
-  "offline_languages",
-  "ocr_timeout_ms",
-  "image_mode",
-  "text_mode",
-  "recognition_format",
-  "history_mode",
-  "history_limit",
-  "history_days",
-  "ocr_presets",
+  "ocr3_default_action",
+  "ocr3_capture_backend",
+  "ocr3_recognize_on_release",
+  "ocr3_run_complete_commands",
+  "ocr3_recognize_pasted_image",
+  "ocr3_auto_handoff",
+  "ocr3_handoff_prefix",
+  "ocr3_translation_layout",
+  "ocr3_copy_notice",
+  "ocr3_engine",
+  "ocr3_external_services",
+  "ocr3_windows_language",
+  "ocr3_offline_command",
+  "ocr3_offline_languages",
+  "ocr3_timeout_ms",
+  "ocr3_image_mode",
+  "ocr3_text_mode",
+  "ocr3_recognition_format",
+  "ocr3_history_mode",
+  "ocr3_history_limit",
+  "ocr3_history_days",
+  "ocr3_presets",
 ];
 
 export async function readSettingValues(
@@ -261,7 +272,7 @@ export function engineSelection(
   values: Record<string, string>,
   modelsRoot?: string,
 ) {
-  const pinned = oneOf(values.ocr_engine, engines);
+  const pinned = oneOf(values.ocr3_engine, engines);
   if (pinned)
     return {
       defaultOcrProvider: pinned,
@@ -274,8 +285,8 @@ export function engineSelection(
     process.platform === "win32" ? "windows_app_sdk" : "offline";
   if (
     process.platform === "win32" &&
-    (!values.windows_language ||
-      values.windows_language.toLowerCase() === "auto")
+    (!values.ocr3_windows_language ||
+      values.ocr3_windows_language.toLowerCase() === "auto")
   ) {
     if (hasModels(modelsRoot, "paddle_v6")) defaultOcrProvider = "paddle_v6";
     else if (hasModels(modelsRoot, "paddle")) defaultOcrProvider = "balanced";
@@ -309,41 +320,43 @@ export function parseSettings(
     modelsRoot,
     allowSystemFallback,
     defaultCommand:
-      oneOf(v.default_action, [
+      oneOf(v.ocr3_default_action, [
         "capture",
         "clipboard",
         "handoff",
         "copy",
       ] as const) ?? d.defaultCommand,
-    screenshotCaptureMethod: normalizeScreenshotCaptureMethod(v.capture_backend),
-    providerRows: parseProviderRows(v.external_services),
+    screenshotCaptureMethod: normalizeScreenshotCaptureMethod(
+      v.ocr3_capture_backend,
+    ),
+    providerRows: parseProviderRows(v.ocr3_external_services),
     requestTimeoutMs: bounded(
-      v.ocr_timeout_ms,
+      v.ocr3_timeout_ms,
       d.requestTimeoutMs,
       1,
       2147483647,
     ),
-    autoTranslateAfterOcr: v.auto_handoff === "true",
-    autoExecuteCommands: v.run_complete_commands === "true",
-    autoRecognizeSelection: v.recognize_pasted_image === "true",
-    skipConfirmAfterSelection: v.recognize_on_release !== "false",
-    translateQueryPrefix: v.handoff_prefix || d.translateQueryPrefix,
+    autoTranslateAfterOcr: v.ocr3_auto_handoff === "true",
+    autoExecuteCommands: v.ocr3_run_complete_commands === "true",
+    autoRecognizeSelection: v.ocr3_recognize_pasted_image === "true",
+    skipConfirmAfterSelection: v.ocr3_recognize_on_release !== "false",
+    translateQueryPrefix: v.ocr3_handoff_prefix || d.translateQueryPrefix,
     translationLayout:
-      oneOf(v.translation_layout, ["auto", "paragraphs", "keep"] as const) ??
+      oneOf(v.ocr3_translation_layout, translationLayouts) ??
       d.translationLayout,
-    windowsLanguage: v.windows_language || d.windowsLanguage,
-    offlineCommand: v.offline_command || d.offlineCommand,
-    offlineLanguages: v.offline_languages || d.offlineLanguages,
-    copyNotice: v.copy_notice !== "false",
-    imageMode: oneOf(v.image_mode, imageModes) ?? d.imageMode,
-    textMode: oneOf(v.text_mode, textModes) ?? d.textMode,
-    format: oneOf(v.recognition_format, formats) ?? d.format,
+    windowsLanguage: v.ocr3_windows_language || d.windowsLanguage,
+    offlineCommand: v.ocr3_offline_command || d.offlineCommand,
+    offlineLanguages: v.ocr3_offline_languages || d.offlineLanguages,
+    copyNotice: v.ocr3_copy_notice !== "false",
+    imageMode: oneOf(v.ocr3_image_mode, imageModes) ?? d.imageMode,
+    textMode: oneOf(v.ocr3_text_mode, textModes) ?? d.textMode,
+    format: oneOf(v.ocr3_recognition_format, formats) ?? d.format,
     historyMode:
-      oneOf(v.history_mode, ["off", "text", "images"] as const) ??
+      oneOf(v.ocr3_history_mode, ["off", "text", "images"] as const) ??
       d.historyMode,
-    historyDays: bounded(v.history_days, d.historyDays, 0, 3650),
-    historyLimit: bounded(v.history_limit, d.historyLimit, 1, 1000),
-    ...parsePresets(v.ocr_presets || "[]"),
+    historyDays: bounded(v.ocr3_history_days, d.historyDays, 0, 3650),
+    historyLimit: bounded(v.ocr3_history_limit, d.historyLimit, 1, 1000),
+    ...parsePresets(v.ocr3_presets || "[]"),
   };
 }
 

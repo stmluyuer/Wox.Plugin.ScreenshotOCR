@@ -125,34 +125,20 @@ export class WoxScreenshotProvider implements ScreenshotProvider {
       return scriptImage(this.options, "capture", skipConfirm, signal);
 
     const { api } = this.options;
-    if (typeof api.Screenshot === "function") {
-      try {
-        const result = await api.Screenshot(ctx, {
-          HideAnnotationToolbar: true,
-          AutoConfirm: skipConfirm,
-        });
-        // Wox 没有传给截图 API 的取消句柄。晚到的路径属于 Wox，不能删除或再触发一次截图。
-        signal?.throwIfAborted();
-        if (!result.Success && result.ErrMsg === "cancelled") return null;
-        if (result.Success && hasImage(result.ScreenshotPath))
-          return { path: result.ScreenshotPath, source: "capture" };
-        throw new I18nError("error_wox_screenshot_failed", { message: "" });
-      } catch (error) {
-        signal?.throwIfAborted();
-        // 只有明确的 JSON-RPC Method not found 才允许兼容回退。
-        if ((error as { code?: number } | null)?.code !== -32601)
-          throw new I18nError("error_wox_screenshot_failed", { message: "" });
-      }
+    try {
+      const result = await api.Screenshot(ctx, {
+        HideAnnotationToolbar: true,
+        AutoConfirm: skipConfirm,
+      });
+      // 返回的路径属于 Wox，取消、失败或晚到都不得改走另一种框选。
+      signal?.throwIfAborted();
+      if (!result.Success && result.ErrMsg === "cancelled") return null;
+      if (result.Success && hasImage(result.ScreenshotPath))
+        return { path: result.ScreenshotPath, source: "capture" };
+    } catch {
+      signal?.throwIfAborted();
     }
-    if (process.platform !== "win32")
-      throw new I18nError("error_wox_screenshot_unavailable");
-    const image = await scriptImage(
-      this.options,
-      "capture",
-      skipConfirm,
-      signal,
-    );
-    return image && { ...image, fallback: "fallback_capture_builtin" };
+    throw new I18nError("error_wox_screenshot_failed", { message: "" });
   }
 }
 

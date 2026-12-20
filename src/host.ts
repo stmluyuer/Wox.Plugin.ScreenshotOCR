@@ -6,9 +6,8 @@ import type {
   Query,
   Result,
 } from "@wox-launcher/wox-plugin";
-import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
-import { buildTranslateHandoff } from "./commands";
+import { isAbsolute } from "node:path";
+import { buildTranslateHandoff, handoffBase } from "./commands";
 import { I18nError, type CapturedImage } from "./types";
 import { engineMessages } from "./engines/messages";
 
@@ -24,34 +23,40 @@ interface Metadata {
 function luxProtocol(version?: string) {
   const match = /^v?(\d+)\.(\d+)\.\d+(?:\+[\w.-]+)?$/.exec(version || "");
   if (!match) return "unknown";
-  const major = Number(match[1]);
-  return major > 2 || (major === 2 && Number(match[2]) >= 1)
+  // 1.1 是正式编号的起点。内部 2.0 未实现正文分隔；仍保留对 2.1+ 联调包的支持。
+  const major = Number(match[1]), minor = Number(match[2]);
+  return major > 2 || ((major === 1 || major === 2) && minor >= 1)
     ? "enhanced"
     : "legacy";
 }
 
-function ocrPrefix(target: string, rect?: CapturedImage["desktopRect"]) {
-  // 只为已知前缀附加原文分隔标记；用户的其他命令逐字保留。
-  if (!/^tr(?: +\/(?:bar|panel|copy|9|pro))*(?: +\/ocr)?$/i.test(target))
-    return target;
-  const base = target.replace(/ +\/ocr$/i, "");
-  return base + " /ocr" + (rect ? ":" + rect.join(",") : "");
+function ocrMarker(rect?: CapturedImage["desktopRect"]) {
+  // 与接收端 /ocr:x,y,w,h 的范围一致。缺少可信选区时仍要隔开指令与正文。
+  if (
+    rect?.length === 4 &&
+    rect.every(Number.isSafeInteger) &&
+    Math.abs(rect[0]) <= 9999999 &&
+    Math.abs(rect[1]) <= 9999999 &&
+    rect[2] > 0 &&
+    rect[2] <= 999999 &&
+    rect[3] > 0 &&
+    rect[3] <= 999999
+  )
+    return " /ocr:" + rect.join(",");
+  return " /ocr";
 }
 
 interface ExtraAPI {
-  GetDataFolder?(
+  GetDataFolder(
     ctx: Context,
     options: object,
   ): Promise<{ Success: boolean; Path: string }>;
-  GetPluginInfo?(
-    ctx: Context,
-    options: { PluginId: string },
-  ): Promise<Metadata>;
-  GetTriggerKeywords?(
+  GetPluginInfo(ctx: Context, options: { PluginId: string }): Promise<Metadata>;
+  GetTriggerKeywords(
     ctx: Context,
     options: object,
   ): Promise<{ TriggerKeywords: string[] }>;
-  ShowToastMsg?(
+  ShowToastMsg(
     ctx: Context,
     options: { Message: string },
   ): Promise<{ Success: boolean }>;
@@ -78,17 +83,9 @@ const messages: Record<string, [string, string]> = {
     "内置选区窗口仅支持 Windows。",
     "The built-in selector requires Windows.",
   ],
-  error_wox_screenshot_unavailable: [
-    "当前 Wox 不支持截图。",
-    "Wox Screenshot is unavailable.",
-  ],
   error_clipboard_platform_unsupported: [
     "请直接在 Wox 中粘贴或拖入图片。",
     "Paste or drop the image into Wox instead.",
-  ],
-  fallback_capture_builtin: [
-    "Wox 截图不可用，已使用内置选区窗口。",
-    "Wox Screenshot unavailable. Used the built-in selector.",
   ],
   noClipboard: ["剪贴板里没有图片。", "No image in the clipboard."],
   badTarget: [
@@ -144,7 +141,8 @@ export class Host {
   trigger = "ocr";
   aliases = ["ocr", "截图识别"];
   constructor(params: PluginInitParams) {
-    this.api = params.API;
+    // 2.5.2 的 Node 宿主已提供这些方法，当前 SDK 的声明尚未补齐。
+    this.api = params.API as PublicAPI & ExtraAPI;
     this.directory = params.PluginDirectory;
   }
   say: Words = (cn, en) => (this.zh ? cn : en);
@@ -155,25 +153,22 @@ export class Host {
     return this.say(pair[0], pair[1]);
   };
   async init(ctx: Context) {
-    await this.language(ctx);
-    try {
-      const list = await this.api.GetTriggerKeywords?.(ctx, {});
-      const keywords = list?.TriggerKeywords?.filter((k) => k && k !== "*");
-      if (keywords?.length) {
-        this.trigger = keywords[0];
-        this.aliases.push(...keywords);
-      }
-    } catch {
-      /* 旧宿主只提供 query.TriggerKeyword。 */
+    const [, list, data] = await Promise.all([
+      this.language(ctx),
+      this.api
+        .GetTriggerKeywords(ctx, {})
+        .catch(() => ({ TriggerKeywords: [] })),
+      this.api.GetDataFolder(ctx, {}),
+    ]);
+    const keywords = list.TriggerKeywords.filter((k) => k && k !== "*");
+    if (keywords.length) {
+      this.trigger = keywords[0];
+      this.aliases.push(...keywords);
     }
-    // 2.5.1 没有 GetDataFolder，历史不能放在更新时会被替换的插件目录。
-    try {
-      const data = await this.api.GetDataFolder?.(ctx, {});
-      if (data?.Success && data.Path && isAbsolute(data.Path)) return data.Path;
-    } catch {
-      /* 兼容旧版 Node 宿主。 */
-    }
-    return join(homedir(), ".wox-screenshot-ocr");
+    // 仅使用宿主分配的数据根目录，故障时不能改在旧版目录写入或清理。
+    if (!data.Success || !data.Path || !isAbsolute(data.Path))
+      throw new Error("Wox plugin data folder unavailable");
+    return data.Path;
   }
   async language(ctx: Context) {
     try {
@@ -184,10 +179,10 @@ export class Host {
   }
   async notify(ctx: Context, message: string) {
     try {
-      if ((await this.api.ShowToastMsg?.(ctx, { Message: message }))?.Success)
+      if ((await this.api.ShowToastMsg(ctx, { Message: message }))?.Success)
         return;
     } catch {
-      /* 兼容只有 Notify 的宿主。 */
+      /* 弹层不可用时改用系统通知。 */
     }
     try {
       await this.api.Notify(ctx, message);
@@ -235,19 +230,19 @@ export class Host {
     } = {},
   ) {
     // 补框的收件人固定为 LuxTranslate，不能借用用户日常配置的其他目标。
-    let target = luxRef ? "tr" : prefix.trim();
-    const keyword = target.split(/\s/)[0];
+    const base = handoffBase(luxRef ? "tr" : prefix);
+    if (!base) throw new I18nError("badTarget");
+    const keyword = base.split(" ", 1)[0];
     if (
-      !keyword ||
-      /[\r\n\t]/.test(target) ||
       [...this.aliases, this.trigger].some(
         (k) => keyword.toLowerCase() === k.toLowerCase(),
       )
     )
       throw new I18nError("badTarget");
     // Wox 只能按插件 ID 查询安装状态，不能按任意关键词可靠推断收件人。
+    let target = base;
     let protocol: ReturnType<typeof luxProtocol> = "unknown";
-    if (keyword.toLowerCase() === "tr" && this.api.GetPluginInfo) {
+    if (keyword.toLowerCase() === "tr") {
       const info = await this.api.GetPluginInfo(ctx, { PluginId: LUX_ID });
       const actual = info.TriggerKeywords?.find(
         (k) => k.toLowerCase() === keyword.toLowerCase(),
@@ -255,15 +250,20 @@ export class Host {
       if (!info.Installed || !info.Enabled || info.Ready === false || !actual)
         throw new I18nError("noTarget");
       // Wox 的触发词匹配区分大小写。只使用实际注册的拼写，避免正文落到全局搜索。
-      target = actual + target.slice(keyword.length);
       protocol = luxProtocol(info.Version);
+      // 老版本保留用户原来的字面量分隔符，但不允许发送配置里过期的选区。
+      const route =
+        protocol === "enhanced" || luxRef
+          ? base
+          : prefix.trim().replace(/ \/ocr:\S+$/i, " /ocr");
+      target = actual + route.slice(keyword.length);
     }
     if (luxRef) {
       if (protocol !== "enhanced" || !/^[0-9a-f]{32}$/.test(luxRef))
         throw new I18nError("noTarget");
       target += " /ref:" + luxRef;
     } else if (protocol === "enhanced") {
-      target = ocrPrefix(target, desktopRect);
+      target += ocrMarker(desktopRect);
     }
     if (!(await allowed())) return false;
     // selection 请求在 2.5.x 的 Node 转发层不携带目标关键词，不能用它传递私有选区。

@@ -2,6 +2,9 @@
 
 [中文首页](../README.md) · [English](../README.en.md) · [安装现成包](guide.md#start) · [Install a package](guide.en.md#start)
 
+本文对应 **1.1.0**，运行需要 Wox 2.5.2+ 和 Node.js。打包不会安装或发布插件。  
+This page covers the **1.1.0 build**. Running it requires Wox 2.5.2+ and Node.js. Packaging neither installs nor publishes it.
+
 ## 开发环境 / Toolchain
 
 只在**构建机**上需要以下工具。用现成 `.wox` 不需要安装 .NET、Visual Studio 或 pnpm。  
@@ -12,8 +15,8 @@ These are **build** dependencies, not requirements for users of the packaged plu
 
 ## 构建 / Package
 
-在本版本源码根目录执行。构建会运行格式化并重新生成 `dist/`，请留意工作区改动。  
-Run from the source root. Packaging formats project files and regenerates `dist/`.
+在本版本源码根目录执行。打包会重新生成 `dist/`；格式化是单独的步骤。  
+Run from the source root. Packaging regenerates `dist/`. Formatting is a separate step.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -21,8 +24,8 @@ pnpm test
 pnpm run package
 ```
 
-- `pnpm run package` 包含构建，输出 `wox.plugin.screenshotocr-<版本号>.wox`，不会安装插件。版本取自项目清单。调试符号另存于 `tools/WindowsOcr/bin/symbols/`。
-- The package task includes the build. It writes `wox.plugin.screenshotocr-<version>.wox` using the manifest version without installing it. Debug symbols stay outside the archive. Double-click the package to open the Wox installer.
+- `pnpm run package` 默认构建 Native AOT 助手，在仓库根目录生成 **`wox.plugin.screenshotocr.wox`**。文件名固定，版本看包内 `plugin.json`。调试符号另存于 `tools/WindowsOcr/bin/symbols/`。
+- The default package task builds the Native AOT helper and writes **`wox.plugin.screenshotocr.wox`** at the repository root. The filename is fixed; check the bundled `plugin.json` for the version. Debug symbols stay outside the archive. Double-click the package to open the Wox installer.
 
 ## 对照构建 / Managed comparison
 
@@ -34,8 +37,8 @@ $env:OCR_PUBLISH_MODE = 'Managed'
 pnpm run package
 ```
 
-对照版使用 `tmp/managed-dist/` 和单独的 `-managed.wox` 包，不替换默认产物。  
-The managed build uses `tmp/managed-dist/` and a separate `-managed.wox` archive. It does not replace the default artifacts.
+对照版使用 `tmp/managed-dist/`，生成 `tmp/wox.plugin.screenshotocr-1.1.0-managed.wox`，不替换默认产物。  
+The comparison build uses `tmp/managed-dist/` and writes `tmp/wox.plugin.screenshotocr-1.1.0-managed.wox`. It doesn't replace the default artifacts.
 
 ## 维护 / Maintenance
 

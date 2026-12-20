@@ -93,6 +93,7 @@ export interface OcrRequest {
 
 export interface OcrResult {
   text: string;
+  filterApplied?: boolean;
   providerName: string;
   providerKey?: OcrProviderName;
   lines?: OcrLine[];
@@ -151,6 +152,8 @@ export interface Preset {
   format?: RecognitionFormat;
   action?: FinishAction;
   skipConfirm?: boolean;
+  translateQueryPrefix?: string;
+  translationLayout?: PluginSettings["translationLayout"];
 }
 export interface Box {
   x: number;
@@ -160,6 +163,7 @@ export interface Box {
 }
 export interface OcrLine {
   text: string;
+  edited?: boolean;
   refined?: string;
   breakBefore?: boolean;
   language?: string;
@@ -167,6 +171,8 @@ export interface OcrLine {
 }
 export interface PageResult {
   imagePath?: string;
+  original?: { text: string; lines: OcrLine[] };
+  filterApplied?: boolean;
   text: string;
   formatted: string;
   lines: OcrLine[];
@@ -182,6 +188,9 @@ export interface PageResult {
 }
 export interface RecognitionRecord {
   id: string;
+  // 仅会话内保留预设明确指定的输出参数。历史不记命令、票据或服务配置。
+  target?: Pick<Preset, "translateQueryPrefix" | "translationLayout">;
+  reference?: boolean;
   at: number;
   pages: PageResult[];
   mode: TextMode;

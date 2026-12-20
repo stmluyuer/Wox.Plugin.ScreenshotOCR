@@ -45,7 +45,7 @@ function sample(at = Date.now()): RecognitionRecord {
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "screenshotocr-history-tests-"));
-  folder = join(root, "ocr-history-v1");
+  folder = join(root, "ocr-history-v3");
   store = new HistoryStore(root);
   source = join(root, "private-source.png");
   await writeFile(source, "fixture");

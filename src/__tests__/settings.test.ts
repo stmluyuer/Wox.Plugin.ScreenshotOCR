@@ -5,6 +5,8 @@ import {
   parsePresets,
   isLocalOcrProvider,
 } from "../settings";
+import { SettingsPage } from "../settings-page";
+import { options } from "../recognition";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 const manifest: {
@@ -67,16 +69,16 @@ describe("settings", () => {
     expect(settings).toEqual(await read());
     const bridge = { provider: "bridge_2", command: "ocr.exe" };
     const configured = await read({
-      ocr_engine: "bridge_2",
-      external_services: JSON.stringify([bridge]),
-      default_action: "copy",
-      capture_backend: "builtin",
-      recognize_on_release: "false",
-      ocr_timeout_ms: "28000",
-      handoff_prefix: "other -ja",
-      auto_handoff: "true",
-      run_complete_commands: "true",
-      recognize_pasted_image: "true",
+      ocr3_engine: "bridge_2",
+      ocr3_external_services: JSON.stringify([bridge]),
+      ocr3_default_action: "copy",
+      ocr3_capture_backend: "builtin",
+      ocr3_recognize_on_release: "false",
+      ocr3_timeout_ms: "28000",
+      ocr3_handoff_prefix: "other -ja",
+      ocr3_auto_handoff: "true",
+      ocr3_run_complete_commands: "true",
+      ocr3_recognize_pasted_image: "true",
     });
     expect(configured).toMatchObject({
       defaultCommand: "copy",
@@ -101,7 +103,7 @@ describe("settings", () => {
       expect(
         (await read({ ocr_service_type: "free" })).defaultOcrProvider,
       ).not.toBe("llm");
-      expect((await read({ ocr_engine: "llm" })).defaultOcrProvider).toBe(
+      expect((await read({ ocr3_engine: "llm" })).defaultOcrProvider).toBe(
         "llm",
       );
     } finally {
@@ -112,9 +114,9 @@ describe("settings", () => {
   test("history opt-in and invalid ranges", async () => {
     expect(
       await read({
-        history_mode: "images",
-        history_days: "0",
-        history_limit: "1001",
+        ocr3_history_mode: "images",
+        ocr3_history_days: "0",
+        ocr3_history_limit: "1001",
       }),
     ).toMatchObject({
       historyMode: "images",
@@ -123,10 +125,10 @@ describe("settings", () => {
     });
     expect(
       await read({
-        history_mode: "bad",
-        history_days: "-1",
-        history_limit: "0",
-        ocr_timeout_ms: "x",
+        ocr3_history_mode: "bad",
+        ocr3_history_days: "-1",
+        ocr3_history_limit: "0",
+        ocr3_timeout_ms: "x",
       }),
     ).toMatchObject({
       historyMode: "off",
@@ -177,5 +179,85 @@ describe("settings", () => {
       presetErrors: ["1", "2", "3", "4", "5", "6", "7"],
     });
     expect(parsePresets("{}").presetErrors).toHaveLength(1);
+  });
+
+  test("preset target and layout inherit independently without enabling an action", async () => {
+    const base = { name: "Read", source: "clipboard" };
+    const settings = await read({
+      ocr3_handoff_prefix: "other /once",
+      ocr3_translation_layout: "keep",
+      ocr3_presets: JSON.stringify([
+        { ...base, command: "old" },
+        {
+          ...base,
+          command: "jp",
+          translateQueryPrefix: "  tr /read /ja:zh  ",
+          translationLayout: "default",
+        },
+        {
+          ...base,
+          command: "novel",
+          translateQueryPrefix: " ",
+          translationLayout: "paragraphs",
+        },
+        { ...base, command: "comic", translationLayout: "auto" },
+      ]),
+    });
+    expect(settings.presetErrors).toEqual([]);
+    expect(settings.presets[0]).toEqual({ ...base, command: "old" });
+    expect(
+      settings.presets.map((preset) => {
+        const resolved = options(settings, preset);
+        return [resolved.translateQueryPrefix, resolved.translationLayout];
+      }),
+    ).toEqual([
+      ["other /once", "keep"],
+      ["tr /read /ja:zh", "keep"],
+      ["other /once", "paragraphs"],
+      ["other /once", "auto"],
+    ]);
+    expect(settings.presets.every((preset) => !preset.action)).toBe(true);
+  });
+
+  test("invalid overrides disable the row instead of sending to the global target", () => {
+    const invalid = [
+      { translateQueryPrefix: ["tr"] },
+      { translateQueryPrefix: "OCR copy" },
+      { translateQueryPrefix: "截图识别 tr" },
+      { translateQueryPrefix: "other\nocr" },
+      { translateQueryPrefix: "tr /help" },
+      { translateQueryPrefix: "tr /ja:auto" },
+      { translationLayout: "unknown" },
+    ];
+    const rows = invalid.map((fields, index) => ({
+      name: "Reject",
+      source: "clipboard",
+      action: "handoff",
+      command: "preset" + index,
+      ...fields,
+    }));
+    expect(parsePresets(JSON.stringify(rows))).toEqual({
+      presets: [],
+      presetErrors: rows.map((_, i) => String(i + 1)),
+    });
+  });
+
+  test("the preset editor keeps handoff overrides inside its collapsed group", () => {
+    const page = new SettingsPage("");
+    page.initialize({}, "presets");
+    expect(page.definition("ocr3_presets")).toMatchObject({
+      Value: {
+        Groups: [{ Key: "overrides", CollapsedByDefault: true }],
+        Columns: expect.arrayContaining(
+          ["translateQueryPrefix", "translationLayout"].map((Key) =>
+            expect.objectContaining({
+              Key,
+              HideInTable: true,
+              Group: "overrides",
+            }),
+          ),
+        ),
+      },
+    });
   });
 });

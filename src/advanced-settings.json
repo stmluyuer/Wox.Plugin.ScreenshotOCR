@@ -3,7 +3,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "capture_backend",
+        "Key": "ocr3_capture_backend",
         "Label": "i18n:field_capture_backend",
         "DefaultValue": "wox",
         "Options": [
@@ -15,7 +15,7 @@
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "run_complete_commands",
+        "Key": "ocr3_run_complete_commands",
         "Label": "i18n:field_run_complete_commands",
         "Tooltip": "i18n:hint_run_complete_commands",
         "DefaultValue": "false"
@@ -24,7 +24,7 @@
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "recognize_pasted_image",
+        "Key": "ocr3_recognize_pasted_image",
         "Label": "i18n:field_recognize_pasted_image",
         "Tooltip": "i18n:hint_recognize_pasted_image",
         "DefaultValue": "false"
@@ -36,7 +36,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "image_mode",
+        "Key": "ocr3_image_mode",
         "Label": "i18n:field_image_mode",
         "Tooltip": "i18n:hint_image_mode",
         "DefaultValue": "adaptive",
@@ -54,7 +54,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "recognition_format",
+        "Key": "ocr3_recognition_format",
         "Label": "i18n:field_recognition_format",
         "Tooltip": "i18n:hint_recognition_format",
         "DefaultValue": "text",
@@ -71,7 +71,7 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "windows_language",
+        "Key": "ocr3_windows_language",
         "Label": "i18n:field_windows_language",
         "Tooltip": "i18n:hint_windows_language",
         "DefaultValue": "auto",
@@ -82,7 +82,7 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "ocr_timeout_ms",
+        "Key": "ocr3_timeout_ms",
         "Label": "i18n:field_ocr_timeout_ms",
         "Tooltip": "i18n:hint_ocr_timeout_ms",
         "DefaultValue": "15000",
@@ -100,7 +100,7 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "handoff_prefix",
+        "Key": "ocr3_handoff_prefix",
         "Label": "i18n:field_handoff_prefix",
         "Tooltip": "i18n:hint_handoff_prefix",
         "DefaultValue": "tr",
@@ -110,7 +110,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "translation_layout",
+        "Key": "ocr3_translation_layout",
         "Label": "i18n:field_translation_layout",
         "Tooltip": "i18n:hint_translation_layout",
         "DefaultValue": "auto",
@@ -124,7 +124,7 @@
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "auto_handoff",
+        "Key": "ocr3_auto_handoff",
         "Label": "i18n:field_auto_handoff",
         "Tooltip": "i18n:hint_auto_handoff",
         "DefaultValue": "false"
@@ -135,7 +135,7 @@
     {
       "Type": "table",
       "Value": {
-        "Key": "ocr_presets",
+        "Key": "ocr3_presets",
         "Title": "i18n:field_ocr_presets",
         "Tooltip": "i18n:hint_ocr_presets",
         "DefaultValue": "[]",
@@ -268,6 +268,30 @@
             ],
             "HideInTable": true,
             "Group": "overrides"
+          },
+          {
+            "Key": "translateQueryPrefix",
+            "Label": "i18n:field_handoff_prefix",
+            "Tooltip": "i18n:preset_handoff_tip",
+            "Width": 190,
+            "Type": "text",
+            "HideInTable": true,
+            "Group": "overrides"
+          },
+          {
+            "Key": "translationLayout",
+            "Label": "i18n:field_translation_layout",
+            "Tooltip": "i18n:hint_translation_layout",
+            "Width": 190,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "default", "Label": "i18n:inherit" },
+              { "Value": "auto", "Label": "i18n:translation_auto" },
+              { "Value": "paragraphs", "Label": "i18n:translation_paragraphs" },
+              { "Value": "keep", "Label": "i18n:translation_keep" }
+            ],
+            "HideInTable": true,
+            "Group": "overrides"
           }
         ],
         "Groups": [
@@ -285,7 +309,7 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "offline_command",
+        "Key": "ocr3_offline_command",
         "Label": "i18n:field_offline_command",
         "Tooltip": "i18n:hint_offline_command",
         "DefaultValue": "tesseract",
@@ -295,7 +319,7 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "offline_languages",
+        "Key": "ocr3_offline_languages",
         "Label": "i18n:field_offline_languages",
         "Tooltip": "i18n:hint_offline_languages",
         "DefaultValue": "chi_sim+jpn+eng",
@@ -305,7 +329,7 @@
     {
       "Type": "table",
       "Value": {
-        "Key": "external_services",
+        "Key": "ocr3_external_services",
         "Title": "i18n:field_external_services",
         "Tooltip": "i18n:hint_external_services",
         "DefaultValue": "[]",
@@ -369,7 +393,7 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "history_limit",
+        "Key": "ocr3_history_limit",
         "Label": "i18n:field_history_limit",
         "Tooltip": "i18n:hint_history_limit",
         "DefaultValue": "50",
@@ -385,7 +409,7 @@
     {
       "Type": "textbox",
       "Value": {
-        "Key": "history_days",
+        "Key": "ocr3_history_days",
         "Label": "i18n:field_history_days",
         "Tooltip": "i18n:hint_history_days",
         "DefaultValue": "30",

@@ -3,7 +3,7 @@ import advanced from "./advanced-settings.json";
 import { engineSelection } from "./settings";
 
 type Definition = ReturnType<Parameters<PublicAPI["OnGetDynamicSetting"]>[1]>;
-// Wox 2.5.1/2.5.2 用空对象隐藏占位项；Node 宿主不接受 null，旧 SDK 未声明此返回值。
+// Wox 2.5.2 用空对象隐藏占位项；Node 宿主不接受 null，旧 SDK 未声明此返回值。
 const hidden = {} as Definition;
 const label = (name: string): Definition => ({
   Type: "label",
@@ -23,7 +23,7 @@ export class SettingsPage {
   constructor(private readonly modelsRoot: string) {}
 
   initialize(values: Record<string, string>, section: string) {
-    this.update("settings_section", section);
+    this.update("ocr3_settings_section", section);
     for (const [key, value] of Object.entries(values)) this.update(key, value);
   }
 
@@ -31,10 +31,10 @@ export class SettingsPage {
     // 只缓存影响展示的选项，服务表、密钥和命令路径不进入页面状态。
     if (
       [
-        "settings_section",
-        "history_mode",
-        "ocr_engine",
-        "windows_language",
+        "ocr3_settings_section",
+        "ocr3_history_mode",
+        "ocr3_engine",
+        "ocr3_windows_language",
       ].includes(key) ||
       fields.get(key)?.field.Type === "select"
     ) {
@@ -51,9 +51,10 @@ export class SettingsPage {
   }
 
   definition(key: string): Definition {
-    if (key === "engine_status") return this.engineStatus();
+    if (key === "ocr3_engine_status") return this.engineStatus();
     const item = fields.get(key);
-    if (!item || item.section !== this.values.settings_section) return hidden;
+    if (!item || item.section !== this.values.ocr3_settings_section)
+      return hidden;
     const { field, section } = item;
     // 宿主先按平台筛占位项，再请求动态定义，不会再次筛选返回值。
     if (
@@ -63,9 +64,11 @@ export class SettingsPage {
       return hidden;
     if (
       section === "history" &&
-      !["text", "images"].includes(this.values.history_mode)
+      !["text", "images"].includes(this.values.ocr3_history_mode)
     )
-      return key === "history_limit" ? label("hint_history_disabled") : hidden;
+      return key === "ocr3_history_limit"
+        ? label("hint_history_disabled")
+        : hidden;
 
     const { Value } = field;
     const definition: Definition = {

@@ -5,7 +5,9 @@ import { join } from "node:path"
 // 与 pnpm run build 共用完整构建流程；构建异常时绝不打包旧 dist。
 import { dist, root, version, publishMode } from "./build.mjs"
 
-const output = join(root, "wox.plugin.screenshotocr-" + version + (publishMode === "Aot" ? "" : "-managed") + ".wox")
+const output = publishMode === "Aot"
+  ? join(root, "wox.plugin.screenshotocr.wox")
+  : join(root, "tmp", "wox.plugin.screenshotocr-" + version + "-managed.wox")
 const archive = join(root, ".ocr-package-" + randomUUID() + ".zip")
 const options = { cwd: dist, stdio: "inherit", windowsHide: true }
 

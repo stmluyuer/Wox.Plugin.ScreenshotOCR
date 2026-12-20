@@ -48,7 +48,6 @@ export class ScreenshotOCR {
   private results!: Results;
   private models!: LocalModels;
   private cache?: Promise<PluginSettings>;
-  private cacheEnabled = false;
   private revision = 0;
   private lastAuto = "";
   private cleanup?: NodeJS.Timeout;
@@ -69,44 +68,25 @@ export class ScreenshotOCR {
         /* 历史打开或写入时再显示存储错误。 */
       }
     };
-    const page =
-      typeof api.OnGetDynamicSetting === "function"
-        ? new SettingsPage(this.models.root)
-        : undefined;
-    if (api.OnSettingChanged) {
-      try {
-        await api.OnSettingChanged(ctx, (_ctx, key, value) => {
-          page?.update(key, value);
-          // 仅切换设置页，不清空识别配置缓存或历史结果。
-          if (key === "settings_section") return;
-          this.cache = undefined;
-          workflow.invalidateHistory();
-          if (key.startsWith("history_")) void maintenance();
-        });
-        this.cacheEnabled = true;
-      } catch {
-        this.cacheEnabled = false;
-      }
-    }
-    if (page) {
-      // Node 宿主同步请求动态定义；先复用启动时的设置读取，之后由变更回调更新。
-      const [values, section] = await Promise.all([
-        readSettingValues(api, ctx),
-        getSetting(api, ctx, "settings_section", "closed"),
-      ]);
-      page.initialize(values, section);
-      if (this.cacheEnabled)
-        this.cache = Promise.resolve(parseSettings(values, this.models.root));
-      await api
-        .OnGetDynamicSetting(ctx, (_ctx, key) => page.definition(key))
-        .catch(() => undefined);
-    }
-    if (api.OnLeavePluginQuery)
-      await api
-        .OnLeavePluginQuery(ctx, (c) => workflow.leave(c))
-        .catch(() => undefined);
-    if (api.OnUnload)
-      await api.OnUnload(ctx, () => this.dispose()).catch(() => undefined);
+    const page = new SettingsPage(this.models.root);
+    await api.OnSettingChanged(ctx, (_ctx, key, value) => {
+      if (!key.startsWith("ocr3_")) return;
+      page.update(key, value);
+      if (key === "ocr3_settings_section") return;
+      this.cache = undefined;
+      workflow.invalidateHistory();
+      if (key.startsWith("ocr3_history_")) void maintenance();
+    });
+    // Node 宿主同步请求动态定义；先复用启动时的设置读取，之后由变更回调更新。
+    const [values, section] = await Promise.all([
+      readSettingValues(api, ctx),
+      getSetting(api, ctx, "ocr3_settings_section", "closed"),
+    ]);
+    page.initialize(values, section);
+    this.cache = Promise.resolve(parseSettings(values, this.models.root));
+    await api.OnGetDynamicSetting(ctx, (_ctx, key) => page.definition(key));
+    await api.OnLeavePluginQuery(ctx, (c) => workflow.leave(c));
+    await api.OnUnload(ctx, () => this.dispose());
     await maintenance();
     this.cleanup = setInterval(() => void maintenance(), 3600_000);
     this.cleanup.unref();
@@ -118,8 +98,6 @@ export class ScreenshotOCR {
     await this.workflow.shutdown();
   }
   private settings(ctx: Context) {
-    if (!this.cacheEnabled)
-      return loadSettings(this.host.api, ctx, this.models.root);
     return (this.cache ??= loadSettings(this.host.api, ctx, this.models.root));
   }
 
@@ -223,7 +201,8 @@ export class ScreenshotOCR {
   ): Result {
     const host = this.host;
     const say = host.say;
-    const target = cmd.luxRef ? "LuxTranslate" : settings.translateQueryPrefix;
+    const selected = options(settings, cmd.preset);
+    const target = cmd.luxRef ? "LuxTranslate" : selected.translateQueryPrefix;
     const label =
       cmd.source === "capture"
         ? cmd.action === "copy"
@@ -236,7 +215,6 @@ export class ScreenshotOCR {
           : cmd.filePath
             ? basename(cmd.filePath)
             : say("选择图片文件", "Choose an image");
-    const selected = options(settings, cmd.preset);
     const first = cmd.preset?.name || label;
     const verbs: Record<FinishAction, string> = {
       view: say("识别并查看", "Recognize and view"),
@@ -396,14 +374,10 @@ export class ScreenshotOCR {
         });
     };
     // 先注册真实行，再运行。失败时保留手动入口，不向已经切走的查询推送。
-    if (api.PushResults) {
-      if (!(await api.PushResults(ctx, query, [initial]).catch(() => false)))
-        return [initial];
-      execute();
-      return [];
-    }
-    if (rev === this.revision && key) setImmediate(execute);
-    return [initial];
+    if (!(await api.PushResults(ctx, query, [initial]).catch(() => false)))
+      return [initial];
+    execute();
+    return [];
   }
   private async selected(
     ctx: Context,

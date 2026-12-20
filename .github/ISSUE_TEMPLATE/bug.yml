@@ -5,14 +5,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        中文或英文均可。复现时可使用仓库的示例海报。**请勿上传 API Key、完整配置、未脱敏日志或含隐私的截图。**
+        中文或英文均可。复现时可用公开示例文字，如 Platform 7 · 19:30。**请勿上传 API Key、完整配置、未脱敏日志或含隐私的截图。**
         Chinese and English are welcome. Please remove private text, file paths, keys and personal data. A small public sample is enough.
   - type: input
     id: versions
     attributes:
       label: "环境 · Versions"
-      description: "Wox / Screenshot OCR / OS / Node.js（知道多少填多少 · enter what you know）"
-      placeholder: "Wox 2.5.2 / Screenshot OCR 1.0.2 / Windows 11 x64"
+      description: "Wox / Screenshot OCR / OS / Node.js；联动问题请注明目标插件版本 · Include the target plugin version for handoff issues."
+      placeholder: "Wox 2.5.2 / Screenshot OCR 1.1.0 / Windows 11 x64"
     validations:
       required: true
   - type: dropdown

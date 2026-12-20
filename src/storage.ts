@@ -45,6 +45,7 @@ function pageData(page: PageResult): PageResult {
     language,
     fallback,
     captureFallback,
+    filterApplied,
     skipped,
     error,
     engine,
@@ -78,6 +79,7 @@ function pageData(page: PageResult): PageResult {
     language,
     fallback,
     captureFallback,
+    ...(filterApplied === true ? { filterApplied: true } : {}),
     skipped,
     error,
     engine,
@@ -110,7 +112,8 @@ export class HistoryStore {
   private tail: Promise<void> = Promise.resolve();
 
   constructor(root: string) {
-    this.dir = resolve(root, "ocr-history-v1");
+    // 旧代可能设置为永久保留。新策略只掌管 v3，连扫描、定时维护和清空也不能跨代。
+    this.dir = resolve(root, "ocr-history-v3");
   }
 
   // 保存、清空和裁剪按调用顺序执行，避免用户清空后又有半写入的记录出现。
@@ -152,14 +155,14 @@ export class HistoryStore {
 
   // 裁剪依据文件名中的创建时间，不因查看、重写交付状态而延长寿命。
   private async prune(settings: Retention): Promise<Entry[]> {
+    if (settings.historyMode === "off") return [];
     const now = Date.now();
     const items: Entry[] = [];
     for (const entry of await this.scan()) {
       const expired =
         settings.historyDays > 0 &&
         now - entry.at >= settings.historyDays * day;
-      const full =
-        settings.historyMode !== "off" && items.length >= settings.historyLimit;
+      const full = items.length >= settings.historyLimit;
       if (!entry.json) {
         // 正在写入的图片可能来自尚未退出的宿主实例。
         if (now - entry.at >= day) await erase(entry.files);
@@ -232,7 +235,6 @@ export class HistoryStore {
     return this.enqueue(async () => {
       const entries = await this.prune(settings);
       const result: RecognitionRecord[] = [];
-      if (settings.historyMode === "off") return result;
       for (const entry of entries) {
         if (!entry.json) continue;
         try {

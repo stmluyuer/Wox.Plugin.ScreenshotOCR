@@ -22,6 +22,12 @@ if (manifest.Id !== "76d3be7c-7f4d-4a9d-9f8a-1e8d4c6b5a2f" || manifest.Entry !==
   throw new Error("Unexpected Screenshot OCR plugin ID or entry.")
 }
 
+const [major, minor, patch] = String(manifest.MinWoxVersion).split(".").map(Number)
+if (!/^\d+\.\d+\.\d+$/.test(manifest.MinWoxVersion) ||
+    major < 2 || (major === 2 && (minor < 5 || (minor === 5 && patch < 2)))) {
+  throw new Error("Screenshot OCR requires Wox 2.5.2 or later.")
+}
+
 const options = { cwd: root, stdio: "inherit", windowsHide: true }
 
 // 只从编译机的 VS 可再发行目录取 ORT 使用的 x64 CRT，不从系统路径或另一台开发机复制。
@@ -59,24 +65,16 @@ function includeNotices(artifacts, folder) {
   copyFileSync(join(root, "tools/WindowsOcr/ThirdParty.txt"), join(folder, "ThirdParty.txt"))
 }
 
-// 直接启动各工具声明的 CLI，避免 .cmd、空格路径和 shell 对 glob 的二次解析。
-function cli(name, args, command = name) {
-  const folder = join(root, "node_modules", name)
-  const { bin } = json(join(folder, "package.json"))
-  execFileSync(process.execPath, [join(folder, typeof bin === "string" ? bin : bin[command]), ...args], options)
-}
-
-cli("eslint", ["src"])
-cli("prettier", ["--write", "src/**/*.ts", "plugin.json", "package.json", "README.md", "README.en.md"])
-
 // 新构建完全就绪前不动上一个 dist。失败时只清理本次私有的临时目录。
 const work = mkdtempSync(join(root, ".ocr-build-"))
 const output = join(work, "dist")
 const previous = join(work, "previous")
 let promoted = false
 try {
-  cli("@vercel/ncc", ["build", "src/index.ts", "-o", output], "ncc")
-  cli("@babel/cli", [output, "--out-dir", output], "babel")
+  // 直接运行 ncc 声明的 CLI，避免 Windows .cmd 的路径转义。格式化和 lint 独立执行。
+  const ncc = join(root, "node_modules/@vercel/ncc")
+  const cli = join(ncc, json(join(ncc, "package.json")).bin.ncc)
+  execFileSync(process.execPath, [cli, "build", "src/index.ts", "-o", output], options)
 
   const artifacts = join(work, "artifacts")
   const helper = join(output, "bin", "WindowsOcr")

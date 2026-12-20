@@ -4,8 +4,8 @@
   "Name": "i18n:plugin_name",
   "Description": "i18n:plugin_description",
   "Author": "stmluyuer",
-  "Version": "1.0.2",
-  "MinWoxVersion": "2.5.1",
+  "Version": "1.1.0",
+  "MinWoxVersion": "2.5.2",
   "Runtime": "nodejs",
   "Website": "https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR",
   "Entry": "index.js",
@@ -42,7 +42,7 @@
       "hint_recognize_on_release": "Turn off to confirm the selection first.",
       "field_copy_notice": "Notify after quick copy",
       "field_run_complete_commands": "Run complete commands as you type",
-      "hint_run_complete_commands": "To run just once, append a space and --run or ! instead.",
+      "hint_run_complete_commands": "Specify a source or preset and an action, e.g. ocr cb copy. Quote file paths. Otherwise press Enter or append --run or !.",
       "field_recognize_pasted_image": "Automatically recognize a single pasted or dropped image",
       "hint_recognize_pasted_image": "Only uses the bundled local helper; no external tools or cloud services.",
       "group_engine": "Recognition and history",
@@ -71,7 +71,8 @@
       "hint_text_mode": "Checked fields keeps the layout and original text available. Code skips corrections.",
       "group_send": "Translation handoff",
       "field_handoff_prefix": "Target query prefix",
-      "hint_handoff_prefix": "Leave blank for tr (requires LuxTranslate), or enter another plugin keyword and arguments. Only text is passed.",
+      "hint_handoff_prefix": "Leave blank for tr (requires LuxTranslate). Try tr /once /ja:zh or another plugin keyword and arguments. Only text is passed.",
+      "preset_handoff_tip": "Leave blank to use the global target. Examples: tr /once or tr /read /ja:zh. Applies only when sending.",
       "field_auto_handoff": "Send text when no action is specified",
       "hint_auto_handoff": "Applies to clipboard and file commands and presets with no action. Explicit view and copy actions always take precedence.",
       "group_presets": "Custom presets",
@@ -134,7 +135,7 @@
       "group_advanced": "More settings",
       "group_input": "Capture and input",
       "group_layout": "Recognition and layout",
-      "group_overrides": "Override recognition settings",
+      "group_overrides": "Recognition and handoff settings",
       "hint_overrides": "Unspecified options follow the global settings.",
       "field_settings_section": "Category",
       "choice_closed": "Collapsed",
@@ -174,7 +175,7 @@
       "hint_recognize_on_release": "关闭后需确认选区。",
       "field_copy_notice": "复制成功时提示",
       "field_run_complete_commands": "输入完整命令后自动执行",
-      "hint_run_complete_commands": "也可仅在单次命令后加空格和 --run 或 !。",
+      "hint_run_complete_commands": "写明来源或预设及动作，如 ocr cb copy。文件路径需加引号。其他情况请按回车，或在末尾加空格和 --run 或 !。",
       "field_recognize_pasted_image": "自动识别粘贴或拖入的单张图片",
       "hint_recognize_pasted_image": "仅限随包提供的本地助手，不调用外部程序或云服务。",
       "group_engine": "识别与历史",
@@ -203,7 +204,8 @@
       "hint_text_mode": "结构校对保留原排版，可随时查看原文。代码模式不校对。",
       "group_send": "翻译联动",
       "field_handoff_prefix": "目标查询前缀",
-      "hint_handoff_prefix": "留空使用 tr，需另装 LuxTranslate。可填其他插件的触发词和参数，只发送文字。",
+      "hint_handoff_prefix": "留空使用 tr，需另装 LuxTranslate。可填 tr /once /ja:zh 或其他插件的触发词和参数，只发送文字。",
+      "preset_handoff_tip": "留空沿用全局目标。可填 tr /once 或 tr /read /ja:zh，仅在发送时生效。",
       "field_auto_handoff": "未指定操作时自动联动",
       "hint_auto_handoff": "影响剪贴板、文件和未选完成动作的预设。明确的查看和复制操作优先。",
       "group_presets": "自定义预设",
@@ -266,7 +268,7 @@
       "group_advanced": "更多设置",
       "group_input": "截图与输入",
       "group_layout": "识别与排版",
-      "group_overrides": "单独设置识别参数",
+      "group_overrides": "单独设置识别与联动",
       "hint_overrides": "未指定的选项沿用全局设置。",
       "field_settings_section": "设置分类",
       "choice_closed": "收起",
@@ -286,7 +288,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "default_action",
+        "Key": "ocr3_default_action",
         "Label": "i18n:field_default_action",
         "Tooltip": "i18n:hint_default_action",
         "DefaultValue": "capture",
@@ -301,7 +303,7 @@
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "recognize_on_release",
+        "Key": "ocr3_recognize_on_release",
         "Label": "i18n:field_recognize_on_release",
         "Tooltip": "i18n:hint_recognize_on_release",
         "DefaultValue": "true"
@@ -310,7 +312,7 @@
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "copy_notice",
+        "Key": "ocr3_copy_notice",
         "Label": "i18n:field_copy_notice",
         "DefaultValue": "true"
       }
@@ -319,7 +321,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "ocr_engine",
+        "Key": "ocr3_engine",
         "Label": "i18n:field_ocr_engine",
         "Tooltip": "i18n:hint_ocr_engine",
         "DefaultValue": "default",
@@ -340,11 +342,11 @@
         ]
       }
     },
-    { "Type": "dynamic", "Value": { "Key": "engine_status" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_engine_status" } },
     {
       "Type": "select",
       "Value": {
-        "Key": "text_mode",
+        "Key": "ocr3_text_mode",
         "Label": "i18n:field_text_mode",
         "Tooltip": "i18n:hint_text_mode",
         "DefaultValue": "corrected",
@@ -361,7 +363,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "history_mode",
+        "Key": "ocr3_history_mode",
         "Label": "i18n:field_history_mode",
         "Tooltip": "i18n:hint_history_mode",
         "DefaultValue": "off",
@@ -376,7 +378,7 @@
     {
       "Type": "select",
       "Value": {
-        "Key": "settings_section",
+        "Key": "ocr3_settings_section",
         "Label": "i18n:field_settings_section",
         "DefaultValue": "closed",
         "Options": [
@@ -390,21 +392,21 @@
         ]
       }
     },
-    { "Type": "dynamic", "Value": { "Key": "capture_backend" } },
-    { "Type": "dynamic", "Value": { "Key": "run_complete_commands" } },
-    { "Type": "dynamic", "Value": { "Key": "recognize_pasted_image" } },
-    { "Type": "dynamic", "Value": { "Key": "image_mode" } },
-    { "Type": "dynamic", "Value": { "Key": "recognition_format" } },
-    { "Type": "dynamic", "Value": { "Key": "windows_language" } },
-    { "Type": "dynamic", "Value": { "Key": "ocr_timeout_ms" } },
-    { "Type": "dynamic", "Value": { "Key": "handoff_prefix" } },
-    { "Type": "dynamic", "Value": { "Key": "translation_layout" } },
-    { "Type": "dynamic", "Value": { "Key": "auto_handoff" } },
-    { "Type": "dynamic", "Value": { "Key": "ocr_presets" } },
-    { "Type": "dynamic", "Value": { "Key": "offline_command" } },
-    { "Type": "dynamic", "Value": { "Key": "offline_languages" } },
-    { "Type": "dynamic", "Value": { "Key": "external_services" } },
-    { "Type": "dynamic", "Value": { "Key": "history_limit" } },
-    { "Type": "dynamic", "Value": { "Key": "history_days" } }
+    { "Type": "dynamic", "Value": { "Key": "ocr3_capture_backend" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_run_complete_commands" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_recognize_pasted_image" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_image_mode" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_recognition_format" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_windows_language" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_timeout_ms" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_handoff_prefix" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_translation_layout" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_auto_handoff" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_presets" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_offline_command" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_offline_languages" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_external_services" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_history_limit" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr3_history_days" } }
   ]
 }

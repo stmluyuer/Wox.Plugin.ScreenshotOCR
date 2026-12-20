@@ -83,6 +83,7 @@ export function options(
 ): PluginSettings {
   return {
     ...settings,
+    ...deliveryOptions(settings, preset),
     defaultOcrProvider: preset?.engine ?? settings.defaultOcrProvider,
     allowSystemFallback: !preset?.engine && settings.allowSystemFallback,
     skipConfirmAfterSelection:
@@ -93,7 +94,18 @@ export function options(
   };
 }
 
-const tempRoot = join(tmpdir(), "wox-ocr-sessions-v2");
+export function deliveryOptions(
+  settings: PluginSettings,
+  target?: RecognitionRecord["target"],
+) {
+  return {
+    translateQueryPrefix:
+      target?.translateQueryPrefix || settings.translateQueryPrefix,
+    translationLayout: target?.translationLayout ?? settings.translationLayout,
+  };
+}
+
+const tempRoot = join(tmpdir(), "wox-ocr-sessions-v3");
 const ownedFolder = /^([1-9]\d*)-[0-9a-f-]{36}$/;
 async function discard(dir: string) {
   if (

@@ -78,7 +78,7 @@ describe("WoxScreenshotProvider", () => {
   });
 
   (process.platform === "win32" ? test : test.skip)(
-    "missing API uses isolated fallback, never trusts a different output path",
+    "built-in selection is explicit and never trusts a different output path",
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "截图 OCR-"));
       try {
@@ -87,7 +87,7 @@ describe("WoxScreenshotProvider", () => {
           cacheDirectory: dir,
           api: { HideApp: hide } as never,
         };
-        const fallback = new WoxScreenshotProvider(options);
+        const builtin = new WoxScreenshotProvider(options);
         const run = execFile as unknown as jest.Mock;
         run.mockImplementation((_exe, args: string[], options, callback) => {
           const output = args[args.indexOf("-OutputPath") + 1];
@@ -102,9 +102,8 @@ describe("WoxScreenshotProvider", () => {
           });
         });
         await expect(
-          fallback.captureRegion(ctx, "wox", true),
+          builtin.captureRegion(ctx, "builtin", true),
         ).resolves.toMatchObject({
-          fallback: "fallback_capture_builtin",
           owned: true,
         });
         await expect(
