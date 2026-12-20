@@ -1,0 +1,54 @@
+name: "识别或操作异常 · Bug report"
+description: "截图、复制、文字结果、模型安装或插件联动有问题 · Something doesn't work as expected."
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        中文或英文均可。复现时可使用仓库的示例海报。**请勿上传 API Key、完整配置、未脱敏日志或含隐私的截图。**
+        Chinese and English are welcome. Please remove private text, file paths, keys and personal data. A small public sample is enough.
+  - type: input
+    id: versions
+    attributes:
+      label: "环境 · Versions"
+      description: "Wox / Screenshot OCR / OS / Node.js（知道多少填多少 · enter what you know）"
+      placeholder: "Wox 2.5.2 / Screenshot OCR 1.0.0 / Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: action
+    attributes:
+      label: "出错环节 · Where did it happen?"
+      options:
+        - "安装或启用插件 · Installation or startup"
+        - "框选或识别 · Capture or recognition"
+        - "粘贴、拖入或文件 · Paste, drop or file"
+        - "结果、复制或历史 · Results, copy or history"
+        - "译前排版或联动 · Reflow or handoff"
+        - "模型、引擎或设置 · Models, engines or settings"
+        - "其他 · Other"
+  - type: input
+    id: engine
+    attributes:
+      label: "实际使用的引擎 · Active engine"
+      description: "例如：自动 → PP-OCRv6 Small，或 Windows OCR。若不确定可留空。 Check the result or the plugin settings if available."
+  - type: textarea
+    id: steps
+    attributes:
+      label: "做了什么？· Steps to reproduce"
+      description: "请保留命令和动作，替换掉私人路径。使用快捷键时说明查询内容及是否静默执行。 Include the exact query, hotkey mode and action."
+      placeholder: "1. ocr capture …"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: "预期与实际结果 · Expected and actual behavior"
+      description: "若是空窗口，ocr last 能否找回结果？若是翻译，译前预览是否正确？ Does ocr last still show the text? Was the translation preview correct?"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "可选示例 · Optional example"
+      description: "文字问题请提供小块脱敏样图和正确文字。速度问题请说明首次或连续使用及大致耗时。 For OCR issues include a small redacted crop and expected text. For delays note first vs repeated use."

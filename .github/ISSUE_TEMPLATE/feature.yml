@@ -1,0 +1,23 @@
+name: "使用建议 · Feature request"
+description: "描述一个希望更方便完成的任务 · Describe a workflow you'd like to improve."
+title: "[Feature] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: "你想完成什么？· What are you trying to do?"
+      description: "例如从游戏、网页或文档中取一段字。请勿附上私人内容。 Describe the task without including private data."
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: "现在哪一步最麻烦？· Where does the current workflow fall short?"
+      description: "已有的命令、设置、操作步骤或变通方式 · Current commands, settings or workarounds."
+  - type: textarea
+    id: result
+    attributes:
+      label: "希望得到什么结果？· What would a good result look like?"
+      description: "重点描述框选后应该发生什么。 Describe what should happen after selection."
+    validations:
+      required: true
