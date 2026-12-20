@@ -78,6 +78,8 @@ record Line(string Text, Bounds? Box, string? Language = null, string? Refined =
 record Reading(string Text, string Language, Line[] Lines, string[] MissingLanguages, string Engine = "windows_app_sdk", string? Fallback = null)
 {
     public OcrTiming? Timing { get; init; }
+    // 跟随实际采用的引擎结果，避免回退后仍报告被舍弃的预处理。
+    public bool FilterApplied { get; init; }
 }
 record OcrTiming(long LoadMs, long DecodeMs, long ScanMs, long DetectMs, long ReadMs, long RefineMs, int Rows, string Route);
 class OcrFailure(string code) : Exception(code);
@@ -224,7 +226,10 @@ sealed class WindowsRecognizer
             }
             var used = lines.Select(line => line.Language).Distinct();
             string actual = lines.Count == 0 ? candidates[0].RecognizerLanguage.LanguageTag : string.Join(',', used);
-            return new Reading(string.Join('\n', lines.Select(l => l.Text)), actual, lines.ToArray(), missing.ToArray());
+            return new Reading(string.Join('\n', lines.Select(l => l.Text)), actual, lines.ToArray(), missing.ToArray())
+            {
+                FilterApplied = processed != null
+            };
         }
     }
 

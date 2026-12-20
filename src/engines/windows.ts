@@ -172,6 +172,7 @@ class WindowsSession {
         providerKey: paddle ?? "windows_app_sdk",
         providerName: paddle ? packs[paddle].name : "Windows OCR",
         text: data.text,
+        filterApplied: data.filterApplied === true,
         lines: data.lines,
         language: data.language,
         fallback:

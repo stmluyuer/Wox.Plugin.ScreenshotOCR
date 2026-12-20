@@ -36,15 +36,29 @@ export function formatText(
   // 代码不做全半角、空白和标点改写；按平台无关的 LF 输出。
   if (mode === "code") return text.replace(/\r\n?/g, "\n");
   // 只用严格对齐的整行候选，避免外部引擎的行表不完整时截断原文。
-  if (
+  const edited = lines.some((line) => line.edited);
+  if (edited && (mode === "corrected" || mode === "smart")) {
+    // 人工校对高于自动字形和结构校正；仅重整未改行，保留每个原始换行符。
+    const parts = text.split(/(\r\n|[\r\n\f\u2028\u2029])/);
+    if (
+      parts.length === lines.length * 2 - 1 &&
+      lines.every((line, i) => line.text === parts[2 * i])
+    ) {
+      lines.forEach((line, i) => {
+        if (!line.edited)
+          parts[2 * i] = repairStructuredText(line.refined || line.text);
+      });
+      text = parts.join("");
+    }
+  } else if (
     (mode === "smart" || mode === "corrected") &&
     lines.some((l) => l.refined) &&
     lines.map((l) => l.text).join("\n") === text
   )
     text = lines.map((l) => l.refined || l.text).join("\n");
-  if (mode === "corrected") return repairStructuredText(text);
+  if (mode === "corrected") return edited ? text : repairStructuredText(text);
   const source = normalizeBreaks(
-    mode === "smart" ? repairStructuredText(text) : text,
+    mode === "smart" && !edited ? repairStructuredText(text) : text,
   );
   if (mode === "single") return readable(source);
   if (mode === "plain")
@@ -90,9 +104,8 @@ const tokens = new RegExp(
   "(?<![a-z0-9_])(?:" + token.map((t) => t.source).join("|") + ")",
   "giu",
 );
-export function extractItems(text: string): ExtractedItem[] {
-  const items: ExtractedItem[] = [];
-  const seen = new Set<string>();
+export function itemOccurrences(text: string) {
+  const items: (ExtractedItem & { start: number; end: number })[] = [];
   for (const m of text.matchAll(tokens)) {
     const groups = m.groups!;
     const type = Object.keys(groups).find(
@@ -111,9 +124,18 @@ export function extractItems(text: string): ExtractedItem[] {
       ![4, 5, 7, 9].includes(value.length)
     )
       continue;
-    if (!value || seen.has(value)) continue;
-    seen.add(value);
-    items.push({ type, text: value });
+    if (!value) continue;
+    const start = m.index!;
+    items.push({ type, text: value, start, end: start + value.length });
   }
   return items;
+}
+
+export function extractItems(text: string): ExtractedItem[] {
+  const seen = new Set<string>();
+  return itemOccurrences(text).flatMap(({ type, text }) => {
+    if (seen.has(text)) return [];
+    seen.add(text);
+    return [{ type, text }];
+  });
 }

@@ -406,7 +406,7 @@ export class ScreenshotOCR {
                 source: "file",
                 files: paths,
                 action: verb,
-                selection: true,
+                selection: key,
                 owner: sessionID(c, query),
                 resultId: a.ResultId,
               },
@@ -430,6 +430,7 @@ export class ScreenshotOCR {
               s.translateQueryPrefix,
           ),
           execute("copy", say("识别并复制", "Recognize and copy")),
+          ...this.workflow.presetActions(s, key, paths, sessionID(ctx, query)),
         ],
       };
     };
@@ -475,6 +476,9 @@ export class ScreenshotOCR {
       if (selection) return this.selected(ctx, query, files, s, key, rev);
       if (search.toLowerCase() === "models") return this.modelMenu();
       if (search === "result clear") return this.results.confirm();
+      if (search === "result recent") return this.results.recent(s);
+      if (search === "result compare") return this.results.compare();
+      if (search === "result edit") return this.results.editPages();
       const page = /^result page (last|failed|opened) (\d+)\s*([\s\S]*)$/.exec(
         search,
       );

@@ -78,6 +78,7 @@ sealed partial class PaddleReader
         // 原图模式固定执行 det + rec；自适应模式才可直接按像素分行。
         bool refine = request.Refine && request.ImageMode != "code";
         var rows = !refine && image.BorderContrast ? null : image.TryRows();
+        bool usedRows = rows != null;
         long scanned = clock.ElapsedMilliseconds, detectionMs = 0;
         string route = "rows";
         var output = rows == null ? [] : reader.Recognize(image, rows, refine);
@@ -91,7 +92,11 @@ sealed partial class PaddleReader
             if (boxes.Count == 0 && rows == null && image.Width >= image.Height * 1.5 && image.Height < 160)
                 boxes.Add(image.Full);
             var detected = reader.Recognize(image, boxes, refine);
-            if (output.Length == 0 || detected.Length > 0 && Quality(detected) > Quality(output)) output = detected;
+            if (output.Length == 0 || detected.Length > 0 && Quality(detected) > Quality(output))
+            {
+                output = detected;
+                usedRows = false;
+            }
         }
         else if (refine)
         {
@@ -107,6 +112,8 @@ sealed partial class PaddleReader
         }
         return new Reading(string.Join('\n', lines.Select(l => l.Text)), "", lines, [], engine)
         {
+            // 分行快路被检测器结果取代时，只有实际变换过采样值，关闭滤镜才有意义。
+            FilterApplied = image.SamplingAdjusted || usedRows,
             Timing = new(loaded, decoded - loaded, scanned - decoded, detectionMs,
                 read - scanned - detectionMs, clock.ElapsedMilliseconds - read, lines.Length, route)
         };

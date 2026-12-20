@@ -1,22 +1,24 @@
-import type { Result, ResultAction } from "@wox-launcher/wox-plugin";
+import type { Context, Result, ResultAction } from "@wox-launcher/wox-plugin";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { unlink } from "node:fs/promises";
 import { action, Host, icon, type Words } from "./host";
-import { Workflow, compact, summary } from "./workflow";
+import { Workflow, compact, summary, partialLabel } from "./workflow";
 import {
   combined,
-  reformat,
+  deliveryOptions,
   textForTarget,
   mergeForTarget,
 } from "./recognition";
+import { highlightImage } from "./processing";
+import { itemOccurrences } from "./processing/text";
 import {
-  extractItems,
-  highlightImage,
-  paragraphLayout,
-  formatText,
-} from "./processing";
-import { repairStructuredText } from "./processing/repair";
+  correctionDraft,
+  correctionForm,
+  restoreOriginal,
+  differencePreview,
+  type CorrectionTarget,
+} from "./corrections";
 import { hasModels, modelKeys } from "./engines/models";
 import { providerDisplayName } from "./ocr";
 import { findProviderRow } from "./settings";
@@ -92,25 +94,46 @@ export class Results {
     this.host = workflow.host;
     this.say = this.host.say;
   }
+  // 校对会替换整个页对象。按对象复用行、段落和字段位置，翻页与关键词筛选不必重新解析长文。
+  private readonly drafts = new WeakMap<
+    PageResult,
+    { mode: TextMode; draft: ReturnType<typeof correctionDraft> }
+  >();
+  private draftFor(page: PageResult, mode: TextMode) {
+    const cached = this.drafts.get(page);
+    if (cached?.mode === mode) return cached.draft;
+    const draft = correctionDraft(page, mode);
+    this.drafts.set(page, { mode, draft });
+    return draft;
+  }
+
   private copyAndSend(
     body: string,
     settings: PluginSettings,
     outgoing = body,
+    batch?: RecognitionRecord,
   ): ResultAction[] {
     const { host, say } = this;
+    const partial = batch?.pages.some((p) => p.error) ? batch : undefined;
+    const prefix = batch?.reference
+      ? say("另作新请求 · ", "New request · ")
+      : "";
     return [
       action(
         host,
-        say("复制", "Copy"),
+        partial ? partialLabel(host, partial, false) : say("复制", "Copy"),
         (ctx) => host.copy(ctx, body),
         true,
         false,
       ),
       action(
         host,
-        (outgoing === body
-          ? say("发送到 ", "Send to ")
-          : say("合并段内折行后发送到 ", "Send paragraphs to ")) +
+        prefix +
+          (partial
+            ? partialLabel(host, partial, true)
+            : outgoing === body
+              ? say("发送到 ", "Send to ")
+              : say("合并段内折行后发送到 ", "Send paragraphs to ")) +
           settings.translateQueryPrefix,
         (ctx, a) =>
           this.workflow.send(
@@ -124,7 +147,11 @@ export class Results {
         ? [
             action(
               host,
-              say("按当前换行发送到 ", "Send as displayed to ") +
+              prefix +
+                (partial
+                  ? say("按当前换行 · ", "As displayed · ") +
+                    partialLabel(host, partial, true)
+                  : say("按当前换行发送到 ", "Send as displayed to ")) +
                 settings.translateQueryPrefix,
               (ctx, a) =>
                 this.workflow.send(
@@ -138,6 +165,316 @@ export class Results {
         : []),
       ...pageActions(body, host),
     ];
+  }
+
+  private async navigate(
+    ctx: Context,
+    record: RecognitionRecord,
+    resultId: string,
+    route?: string,
+  ) {
+    const session = this.workflow.session;
+    if (!(await this.host.stillVisible(ctx, resultId))) return;
+    if (!session.open(record)) throw new I18nError("engine_image");
+    await this.host.go(
+      ctx,
+      route ??
+        (record === session.last
+          ? "last"
+          : record === session.failed
+            ? "retry"
+            : "result"),
+    );
+  }
+
+  private correction(
+    record: RecognitionRecord,
+    page: PageResult,
+    target: CorrectionTarget,
+    name?: string,
+  ) {
+    const { host, say } = this;
+    return correctionForm(
+      say,
+      target,
+      async (ctx, id, changed) => {
+        try {
+          if (page === changed) return;
+          if (!this.workflow.session.revise(record, page, changed)) {
+            await host.notify(
+              ctx,
+              say(
+                "结果已改变，请重新打开后校对。",
+                "The result changed. Reopen it before editing.",
+              ),
+            );
+            return;
+          }
+          await this.navigate(ctx, record, id);
+        } catch {
+          await host.notify(ctx, host.message("showFailed"));
+        }
+      },
+      name,
+    );
+  }
+
+  private pageEdits(
+    record: RecognitionRecord,
+    page: PageResult,
+  ): ResultAction[] {
+    const { host, say } = this;
+    const draft = this.draftFor(page, record.mode);
+    const actions: ResultAction[] = [
+      this.correction(
+        record,
+        page,
+        draft.page,
+        record.pages.length === 1
+          ? say("校对全文", "Edit full text")
+          : undefined,
+      ),
+    ];
+    if (page.original)
+      actions.push(
+        action(
+          host,
+          say("恢复引擎原文", "Restore original OCR"),
+          async (ctx, a) => {
+            if (
+              this.workflow.session.revise(
+                record,
+                page,
+                restoreOriginal(page, record.mode),
+              )
+            )
+              await this.navigate(ctx, record, a.ResultId);
+          },
+        ),
+      );
+    return actions;
+  }
+
+  // 跨页编辑不按空行猜页界：保留页号，分别修改原来的页。
+  editPages(): Result[] {
+    const { host, say } = this;
+    const record = this.workflow.session.opened;
+    if (!record) return [info(host.message("engine_image"))];
+    const rows = record.pages.flatMap((page, i) => {
+      if (page.error) return [];
+      const actions = this.pageEdits(record, page);
+      actions[0].IsDefault = true;
+      return [
+        {
+          ...info(
+            say("校对图片 ", "Edit image ") +
+              (i + 1) +
+              " · " +
+              compact(page.formatted),
+            metadata(host, page),
+            10000 - i,
+          ),
+          Preview: textPreview(page.formatted, host),
+          Actions: actions,
+        },
+      ];
+    });
+    return [
+      ...rows,
+      {
+        ...info(say("返回全文", "Back to full text"), "", 0),
+        Actions: [
+          action(
+            host,
+            say("返回全文", "Back to full text"),
+            (ctx, a) => this.navigate(ctx, record, a.ResultId),
+            true,
+          ),
+        ],
+      },
+    ];
+  }
+
+  recent(settings: PluginSettings): Result[] {
+    const { host, say } = this;
+    const rows = this.workflow.session.recent.map((record, i) => {
+      const text = combined(record);
+
+      const conf = { ...settings, ...deliveryOptions(settings, record.target) };
+      return {
+        ...info(
+          compact(text),
+          [
+            new Date(record.at).toLocaleTimeString(host.zh ? "zh-CN" : "en-US"),
+            record.reference ? say("补框", "Reference") : "",
+            record.pages.length > 1
+              ? summary(host, record)
+              : record.pages[0].provider,
+            i === 0 ? say("最新", "Latest") : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          1000 - i,
+        ),
+        Preview: textPreview(text, host),
+        Actions: [
+          action(
+            host,
+            say("打开识别结果", "Open result"),
+            (ctx, a) => this.navigate(ctx, record, a.ResultId),
+            true,
+          ),
+          ...this.copyAndSend(
+            text,
+            conf,
+            textForTarget(record, conf),
+            record,
+          ).map((a) => ({ ...a, IsDefault: false })),
+        ],
+      };
+    });
+    return rows.length
+      ? rows
+      : [info(say("本次会话还没有识别结果", "No results in this session"))];
+  }
+
+  compare(): Result[] {
+    const { host, say } = this;
+    const session = this.workflow.session;
+    const record = session.opened;
+    const trial = record && session.candidates.get(record);
+    if (!record || !trial)
+      return [
+        info(
+          say("这次对照已结束", "This comparison is no longer active"),
+          "ocr last",
+        ),
+      ];
+    const before = record.pages[trial.index];
+    const after = trial.page;
+    const diff = differencePreview(before.formatted, after.formatted, say);
+    const adopt = action(
+      host,
+      say("采用候选 · 可撤销", "Use candidate · Undo available"),
+      async (ctx, a) => {
+        if (
+          session.candidates.get(record) !== trial ||
+          !session.revise(record, before, after)
+        )
+          return;
+        await this.navigate(ctx, record, a.ResultId);
+      },
+      true,
+    );
+    const keep = action(
+      host,
+      say("保留当前结果", "Keep current result"),
+      async (ctx, a) => {
+        if (session.candidates.get(record) !== trial) return;
+        session.candidates.delete(record);
+        await this.navigate(ctx, record, a.ResultId);
+      },
+    );
+    const item = (page: PageResult, label: string, score: number) => ({
+      ...info(
+        label + " · " + compact(page.formatted),
+        metadata(host, page),
+        score,
+      ),
+      Preview: textPreview(page.formatted, host),
+      Actions: [
+        adopt,
+        keep,
+        action(
+          host,
+          say("复制", "Copy"),
+          (ctx) => host.copy(ctx, page.formatted),
+          false,
+          false,
+        ),
+        ...pageActions(page.formatted, host),
+      ],
+    });
+    return [
+      {
+        ...info(
+          (record.pages.length > 1 ? "#" + (trial.index + 1) + " · " : "") +
+            (before.formatted === after.formatted
+              ? say("文字相同", "Identical text")
+              : say(
+                  "识别差异 · − 当前 / + 候选",
+                  "Differences · − Current / + Candidate",
+                )),
+          before.provider +
+            " → " +
+            after.provider +
+            " · " +
+            say("未替换 · 回车采用", "Not applied · Enter to adopt"),
+          1000,
+        ),
+        Preview: textPreview(diff, host),
+        Actions: [adopt, keep, ...pageActions(diff, host)],
+      },
+      item(after, say("候选", "Candidate"), 900),
+      item(before, say("当前", "Current"), 800),
+    ];
+  }
+
+  private reviewActions(record: RecognitionRecord): ResultAction[] {
+    const { host, say } = this;
+    const session = this.workflow.session;
+    const actions: ResultAction[] = [];
+    if (session.candidates.has(record))
+      actions.push(
+        action(
+          host,
+          say("查看重识别差异", "Compare recognition results"),
+          (c, a) => this.navigate(c, record, a.ResultId, "result compare"),
+        ),
+      );
+    if (session.canUndo(record))
+      actions.push(
+        action(
+          host,
+          say("撤销上次修改", "Undo last change"),
+          async (ctx, a) => {
+            if (session.undo(record))
+              await this.navigate(ctx, record, a.ResultId);
+          },
+        ),
+      );
+    if (record.pages.length === 1)
+      actions.push(...this.pageEdits(record, record.pages[0]));
+    else
+      actions.push(
+        action(host, say("校对全文 · 逐页", "Edit full text by page"), (c, a) =>
+          this.navigate(c, record, a.ResultId, "result edit"),
+        ),
+      );
+    const i = session.recent.indexOf(record);
+    if (i >= 0) {
+      const older = session.recent[i + 1],
+        newer = session.recent[i - 1];
+      if (older)
+        actions.push(
+          action(host, say("上一条识别", "Previous result"), (c, a) =>
+            this.navigate(c, older, a.ResultId),
+          ),
+        );
+      if (newer)
+        actions.push(
+          action(host, say("下一条识别", "Next result"), (c, a) =>
+            this.navigate(c, newer, a.ResultId),
+          ),
+        );
+      if (session.recent.length > 1)
+        actions.push(
+          action(host, say("回看本次会话", "Recent in this session"), (c) =>
+            host.go(c, "result recent"),
+          ),
+        );
+    }
+    return actions;
   }
 
   private imageActions(
@@ -221,21 +558,32 @@ export class Results {
       if (findProviderRow(settings, key)) choices.add(key);
     }
     const retry = (engine: OcrProviderName, noFilter = false) => {
-      const title = noFilter
-        ? say("关闭滤镜重新识别", "Retry without filters")
-        : engine === "llm"
-          ? say(
-              "将图片发送给视觉模型重识别",
-              "Send image to vision model for OCR",
-            )
-          : say("重新识别 · ", "Recognize again · ") +
-            providerDisplayName(engine, findProviderRow(settings, engine));
+      const provider = providerDisplayName(
+        engine,
+        findProviderRow(settings, engine),
+      );
+      const same = engine === page.engine;
+      const effect =
+        engine === "llm"
+          ? same
+            ? say("再次发送图片给视觉模型", "Resend image to vision model")
+            : say("发送图片给视觉模型", "Send image to vision model")
+          : engine.startsWith("bridge")
+            ? say("将图片交给 ", "Pass image to ") + provider
+            : provider;
+      const title =
+        (noFilter
+          ? say("关闭滤镜重新识别 · ", "Retry without filters · ")
+          : same
+            ? say("相同条件重试 · ", "Retry with same settings · ")
+            : say("重新识别 · ", "Recognize again · ")) + effect;
       return action(
         host,
         title,
         async (ctx, a) => {
           const session = this.workflow.session;
-          if (!session.directory(record.id))
+          const index = record.pages.indexOf(page);
+          if (index < 0 || !session.owns(record))
             throw new I18nError("engine_image");
           session.hold(record.id);
           try {
@@ -247,7 +595,7 @@ export class Results {
                 source: "file",
                 files: [path],
                 action: "view",
-                repair: { record, index: record.pages.indexOf(page) },
+                repair: { record, index },
                 resultId: a.ResultId,
               },
               {
@@ -267,7 +615,8 @@ export class Results {
       );
     };
     const result = [...choices].map((e) => retry(e));
-    if (page.imageMode !== "none") result.push(retry(page.engine, true));
+    if (page.filterApplied && page.imageMode !== "none")
+      result.push(retry(page.engine, true));
     return result;
   }
 
@@ -275,16 +624,35 @@ export class Results {
     record: RecognitionRecord,
     slot: Slot,
     settings: PluginSettings,
+    text: string,
+    outgoing: string,
   ): Result {
     const { host, say } = this;
-    const text = combined(record);
     const single = record.pages.length === 1 ? record.pages[0] : undefined;
     const detail = single ? metadata(host, single) : summary(host, record);
-    const actions = this.copyAndSend(
-      text,
-      settings,
-      textForTarget(record, settings),
-    );
+    const actions = this.copyAndSend(text, settings, outgoing, record);
+    const canReturn =
+      record.reference && this.workflow.session.referenceFor(record);
+    if (canReturn)
+      actions.splice(
+        1,
+        0,
+        action(
+          host,
+          say("作为参考返回 LuxTranslate", "Return reference to LuxTranslate"),
+          (ctx, a) =>
+            this.workflow.returnReference(
+              ctx,
+              record,
+              textForTarget(record, {
+                ...settings,
+                translateQueryPrefix: "tr",
+              }),
+              a.ResultId,
+            ),
+        ),
+      );
+    actions.push(...this.reviewActions(record));
     if (single) actions.push(...this.imageActions(record, single, text, []));
     for (const mode of Object.keys(names) as TextMode[]) {
       if (mode === record.mode) continue;
@@ -294,20 +662,25 @@ export class Results {
           say("排版 · ", "Format · ") + say(...names[mode]),
           async (ctx) => {
             if (this.workflow.session[slot]?.id !== record.id) return;
-            this.workflow.session[slot] = reformat(record, mode);
+            this.workflow.session.format(record, mode);
             await host.go(ctx, routes[slot]);
           },
         ),
       );
     }
     if (single) actions.push(...this.retries(record, single, settings));
-    const state =
-      record.delivery === "failed"
+    const state = canReturn
+      ? say("参考待返回 · ", "Reference pending · ")
+      : record.delivery === "failed"
         ? say("交付未完成 · ", "Delivery failed · ")
-        : "";
+        : record.delivery === "superseded"
+          ? say("未自动交付 · ", "Not delivered · ")
+          : "";
     return {
       ...info(
-        say("全文", "Full text") +
+        (record.pages.some((p) => p.error)
+          ? say("部分文字", "Partial text")
+          : say("全文", "Full text")) +
           " · " +
           say(...names[record.mode]) +
           "   " +
@@ -315,15 +688,17 @@ export class Results {
         state +
           detail +
           " · " +
-          (text.length > 2000
-            ? say(
-                "操作菜单可翻页 · 回车复制全文",
-                "Page in Actions · Enter copies everything",
-              )
-            : say(
-                "回车复制 · 追加关键词筛选",
-                "Enter to copy · Type to filter",
-              )),
+          (record.pages.some((p) => p.error)
+            ? say("回车只复制成功页", "Enter copies successful pages only")
+            : text.length > 2000
+              ? say(
+                  "操作菜单可翻页 · 回车复制全文",
+                  "Page in Actions · Enter copies everything",
+                )
+              : say(
+                  "回车复制 · 追加关键词筛选",
+                  "Enter to copy · Type to filter",
+                )),
         10000,
       ),
       Preview: textPreview(text, host),
@@ -346,6 +721,8 @@ export class Results {
           "ocr capture",
         ),
       ];
+    settings = { ...settings, ...deliveryOptions(settings, record.target) };
+    const partial = record.pages.some((p) => p.error);
     const found: Result[] = [];
     const pageSize = 36;
     let matches = 0;
@@ -360,29 +737,34 @@ export class Results {
       if (matches <= offset || matches > offset + pageSize) return;
       found.push({ ...info(title, sub, 9000 - found.length), ...make() });
     }
-    if (!offset && !filter && combined(record))
-      found.push(this.full(record, slot, settings));
-    if (
-      !offset &&
-      record.mode !== "raw" &&
-      combined(record, true) &&
-      combined(record, true) !== combined(record)
-    ) {
-      const raw = combined(record, true);
-      add(say("未经整理的原文", "Original text"), compact(raw), raw, () => ({
-        Preview: textPreview(raw, host),
-        Actions: this.copyAndSend(raw, settings),
-      }));
-    }
+    const text = combined(record),
+      raw = combined(record, true);
     const outgoing = textForTarget(record, settings);
-    if (outgoing && outgoing !== combined(record)) {
+    if (!offset && !filter && text)
+      found.push(this.full(record, slot, settings, text, outgoing));
+    if (!offset && raw && raw !== text) {
       add(
-        say("译前排版 · 自然段", "Translation input · Paragraphs"),
+        (partial ? say("部分 · ", "Partial · ") : "") +
+          (record.pages.some((p) => p.original)
+            ? say("引擎原文", "Original OCR")
+            : say("未经整理的原文", "Original text")),
+        compact(raw),
+        raw,
+        () => ({
+          Preview: textPreview(raw, host),
+          Actions: this.copyAndSend(raw, settings, raw, record),
+        }),
+      );
+    }
+    if (outgoing && outgoing !== text) {
+      add(
+        (partial ? say("部分 · ", "Partial · ") : "") +
+          say("译前排版 · 自然段", "Translation input · Paragraphs"),
         compact(outgoing),
         outgoing,
         () => ({
           Preview: textPreview(outgoing, host),
-          Actions: this.copyAndSend(outgoing, settings),
+          Actions: this.copyAndSend(outgoing, settings, outgoing, record),
         }),
       );
     }
@@ -411,6 +793,7 @@ export class Results {
                 settings,
                 textForTarget(record, settings, page),
               ),
+              ...this.pageEdits(record, page),
               ...this.imageActions(record, page, page.formatted, []),
               ...this.retries(record, page, settings),
             ],
@@ -422,62 +805,59 @@ export class Results {
     for (const [i, page] of record.pages.entries()) {
       if (page.error) continue;
       const label = multi ? "#" + (i + 1) + " · " : "";
+      const draft = this.draftFor(page, record.mode);
       const part = (
         name: string,
         text: string,
-        boxes: () => Box[],
+        target: () => CorrectionTarget,
         send = text,
       ) =>
-        add(compact(text), label + name, text, () => ({
-          Preview: textPreview(text, host),
-          Actions: [
-            ...this.copyAndSend(text, settings, send),
-            ...this.imageActions(record, page, text, boxes()),
-          ],
-        }));
-      // 校对只改变派生文本；定位仍用原始行的坐标。代码及原文模式不静默改写。
-      const corrected = record.mode === "corrected" || record.mode === "smart";
-      const lookup = corrected
-        ? formatText(page.text, "corrected", page.lines)
-        : page.text;
-      const lines =
-        corrected && lookup !== page.text
-          ? page.lines.map((line) => ({
-              ...line,
-              text: repairStructuredText(line.refined || line.text),
-            }))
-          : page.lines;
-      for (const item of extractItems(lookup)) {
-        part(say(...itemNames[item.type]), item.text, () =>
-          lines
-            .filter((l) => l.text.includes(item.text) && l.box)
-            .map((l) => l.box!),
+        add(compact(text), label + name, text, () => {
+          const edit = target();
+          return {
+            Preview: textPreview(text, host),
+            Actions: [
+              ...this.copyAndSend(
+                text,
+                settings,
+                send,
+                record.reference ? record : undefined,
+              ),
+              this.correction(record, page, edit),
+              ...this.imageActions(record, page, text, edit.boxes),
+            ],
+          };
+        });
+      for (const item of itemOccurrences(draft.lookup)) {
+        const edit = draft.field(item.start, item.end);
+        part(
+          say(...itemNames[item.type]) +
+            " · " +
+            say("行 ", "Line ") +
+            (edit.lineIndex + 1),
+          item.text,
+          () => edit,
         );
       }
-      const { paragraphs } = paragraphLayout(
-        lookup,
-        lines,
-        record.mode === "smart",
-      );
-      for (const [j, group] of paragraphs.entries()) {
-        if (paragraphs.length > 1 || group.source.includes("\n")) {
+      for (const [j, group] of draft.paragraphs.entries()) {
+        if (draft.paragraphs.length > 1 || group.source.includes("\n")) {
           const body = record.mode === "smart" ? group.text : group.source;
           part(
             say("段落 ", "Paragraph ") + (j + 1),
             body,
-            () => group.boxes,
+            () => draft.paragraph(j),
             mergeForTarget(settings, record.mode, page) ? group.text : body,
           );
         }
       }
-      for (const [j, line] of lines.entries()) {
+      for (const [j, line] of draft.lines.entries()) {
         if (line.text.trim())
           part(
             say("行 ", "Line ") +
               (j + 1) +
               (line.language ? " · " + line.language : ""),
             line.text,
-            () => (line.box ? [line.box] : []),
+            () => draft.line(j),
           );
       }
     }
@@ -489,7 +869,13 @@ export class Results {
         action(
           host,
           title,
-          (c) => host.go(c, "result page " + slot + " " + to + " " + filter),
+          (c, a) =>
+            this.navigate(
+              c,
+              record,
+              a.ResultId,
+              "result page opened " + to + " " + filter,
+            ),
           true,
         ),
       ],
@@ -500,6 +886,22 @@ export class Results {
       found.push(
         move(say("上一页", "Previous page"), Math.max(0, offset - pageSize)),
       );
+    if (!offset && !filter && this.workflow.session.recent.length > 1) {
+      const title = say("回看本次会话", "Recent in this session");
+      found.push({
+        ...info(
+          title,
+          say(
+            "最近 5 次 · 不开启长期历史",
+            "Last 5 results · No saved history required",
+          ),
+          1,
+        ),
+        Actions: [
+          action(host, title, (c) => host.go(c, "result recent"), true),
+        ],
+      });
+    }
     return found;
   }
 
@@ -546,6 +948,7 @@ export class Results {
               text,
               settings,
               textForTarget(record, settings),
+              record.pages.some((p) => p.error) ? record : undefined,
             ).map((a) => ({
               ...a,
               IsDefault: false,

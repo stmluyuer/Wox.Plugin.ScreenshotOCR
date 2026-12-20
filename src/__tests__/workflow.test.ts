@@ -452,6 +452,206 @@ test("a repeat hotkey after selection supersedes a still processing request of t
   expect(w.calls.filter((c) => c === "copy")).toHaveLength(1);
 });
 
+type Row = Pick<Result, "Actions" | "Id">;
+function named(row: Row, label: string) {
+  const i = row.Actions?.findIndex((a) => a.Name.includes(label)) ?? -1;
+  if (i < 0)
+    throw new Error(
+      "Missing action " +
+        label +
+        " in " +
+        row.Actions?.map((a) => a.Name).join(","),
+    );
+  return w.action(row, i);
+}
+async function editText(row: Row, label: string, correction: string) {
+  const form = row.Actions?.find((a) => a.Name === label);
+  if (form?.Type !== "form") throw Error("missing correction form");
+  await form.OnSubmit(ctx(), {
+    ResultId: row.Id || "active",
+    Values: { correction },
+  } as never);
+}
+function updated() {
+  const entry = [...w.output].reverse().find((r) => r.Actions?.length);
+  if (!entry) throw Error("no row update");
+  return entry as Row;
+}
+
+test("separate selected rows keep original identities even past the five recent results", async () => {
+  const rows = await w.query("", false, Array(7).fill(sample));
+  const picked: Row[] = [];
+  for (let i = 1; i <= 7; i++) {
+    w.recognize.mockResolvedValueOnce(result("Selection " + i));
+    await w.action({ ...rows[i], Id: "row-" + i });
+    picked.push(updated());
+  }
+  expect(w.app.workflow.session.recent).toHaveLength(5);
+  await named(picked[0], "展开结果");
+  expect(w.input).toBe("ocr result");
+  const [a] = await w.query("result");
+  expect(a.Preview?.PreviewData).toBe("Selection 1");
+  expect((await w.query("last"))[0].Preview?.PreviewData).toBe("Selection 7");
+  const list = await w.query("result recent");
+  expect(list.map((r) => r.Preview?.PreviewData)).toEqual(
+    [7, 6, 5, 4, 3].map((i) => "Selection " + i),
+  );
+  await w.action(list[2]);
+  const [five] = await w.query("result");
+  await named(five, "上一条识别");
+  const [four] = await w.query("result");
+  expect(four.Preview?.PreviewData).toBe("Selection 4");
+  await named(four, "下一条识别");
+  expect((await w.query("result"))[0].Preview?.PreviewData).toBe("Selection 5");
+  expect((await w.query("history"))[0].Title).toContain("关闭");
+  expect(w.recognize).toHaveBeenCalledTimes(7);
+});
+
+test("corrections update all views; comparing or undoing a successful retry never resends", async () => {
+  w.recognize.mockResolvedValueOnce(result("old@example.org\nold@example.org"));
+  await w.hotkey("capture");
+  const fields = (await w.query("last")).filter((r) =>
+    r.SubTitle?.includes("邮箱"),
+  );
+  expect(fields).toHaveLength(2);
+  await editText(fields[1], "校对此处字段", "new@example.org");
+  const expected = "old@example.org\nnew@example.org";
+  const edited = await w.query("last");
+  expect(edited[0].Preview?.PreviewData).toBe(expected);
+  expect(edited[1].Preview?.PreviewData).toBe(
+    "old@example.org\nold@example.org",
+  );
+  w.recognize.mockResolvedValueOnce(result("alternative"));
+  await named(edited[0], "相同条件重试");
+  expect(w.input).toBe("ocr result compare");
+  const comparison = await w.query("result compare");
+  expect(comparison[0].Preview?.PreviewData).toContain("alternative");
+  expect(w.app.workflow.session.last?.pages[0].text).toBe(expected);
+  await named(comparison[0], "采用候选");
+  expect(w.app.workflow.session.last?.pages[0].text).toBe("alternative");
+  await named((await w.query("last"))[0], "撤销上次修改");
+  expect(w.app.workflow.session.last?.pages[0].text).toBe(expected);
+  await editText((await w.query("last"))[0], "校对全文", "manual");
+  expect(w.app.workflow.session.last?.pages[0].text).toBe("manual");
+  await named((await w.query("last"))[0], "恢复引擎原文");
+  expect(w.app.workflow.session.last?.pages[0].text).toBe(
+    "old@example.org\nold@example.org",
+  );
+  expect(w.clipboard).toBe("unchanged");
+  expect(w.recognize).toHaveBeenCalledTimes(2);
+});
+
+test("failed reference keeps only the original ticket through retry and correction; a stale action cannot resubmit", async () => {
+  w.luxVersion = "2.2.0";
+  w.settings.ocr3_handoff_prefix = "find a";
+  const token = "a".repeat(32);
+  const request = "tr --lux-ref=" + token + " --run";
+  w.recognize
+    .mockRejectedValueOnce(new I18nError("engine_timeout"))
+    .mockResolvedValueOnce(result("raw"));
+  await w.hotkey(request);
+  expect(w.input).toBe("ocr retry");
+  w.recognize.mockResolvedValueOnce(result("ordinary"));
+  await w.hotkey("capture");
+  expect(
+    (await w.query("last"))[0].Actions?.some((a) =>
+      a.Name.includes("作为参考返回"),
+    ),
+  ).toBe(false);
+  await w.action((await w.query("retry"))[0]);
+  expect(w.input).toBe("ocr last");
+  await editText((await w.query("last"))[0], "校对全文", "fixed");
+  const [full] = await w.query("last");
+  await named(full, "作为参考返回");
+  expect(w.input).toBe("tr /ref:" + token + " fixed");
+  const count = w.calls.filter((c) => c === "change").length;
+  await named(full, "作为参考返回");
+  expect(w.calls.filter((c) => c === "change")).toHaveLength(count);
+  await w.hotkey(request);
+  expect(w.recognize).toHaveBeenCalledTimes(3);
+  await w.hotkey("capture");
+  expect(
+    (await w.query("last"))[0].Actions?.some((a) =>
+      a.Name.includes("作为参考返回"),
+    ),
+  ).toBe(false);
+});
+
+test("late reference retry never silently becomes an ordinary handoff", async () => {
+  w.luxVersion = "2.2.0";
+  w.recognize.mockRejectedValueOnce(new I18nError("engine_timeout"));
+  await w.hotkey("tr --lux-ref=" + "e".repeat(32) + " --run");
+  const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 91000);
+  await w.action((await w.query("retry"))[0]);
+  const [full] = await w.query("last");
+  expect(full.Actions?.some((a) => a.Name.includes("作为参考返回"))).toBe(
+    false,
+  );
+  expect(w.input).toBe("ocr last");
+  clock.mockRestore();
+});
+
+test("editing a partial batch and retrying the missing page twice preserves order, count and consent", async () => {
+  w.recognize
+    .mockResolvedValueOnce(result("P1"))
+    .mockRejectedValueOnce(new I18nError("engine_timeout"))
+    .mockResolvedValueOnce(result("P3"))
+    .mockRejectedValueOnce(new I18nError("engine_timeout"))
+    .mockResolvedValueOnce(result("P2"));
+  const [batch] = await w.query("", false, [sample, sample, sample]);
+  await w.action(batch, 2);
+  const row = updated();
+  expect(row.Actions?.[0].Name).toContain("只复制成功的 2/3");
+  expect(w.clipboard).toBe("unchanged");
+  await named(row, "展开结果");
+  const opened = await w.query("result");
+  expect(opened[0].SubTitle).toContain("缺第 2 张");
+  await named(opened[0], "校对全文");
+  const pages = await w.query("result edit");
+  await editText(pages[1], "校对本页文字", "edited P3");
+  for (let i = 0; i < 2; i++) {
+    const rows = await w.query("last");
+    expect(rows[0].Title).toContain("部分文字");
+    expect(rows[0].Actions?.[1].Name).toContain("只发送成功的 2/3");
+    await w.action(rows.find((r) => r.Title.includes("超时"))!);
+  }
+  expect((await w.query("last"))[0].Preview?.PreviewData).toBe(
+    "P1\n\nP2\n\nedited P3",
+  );
+  expect(w.app.workflow.session.recent).toHaveLength(1);
+  expect(w.recognize).toHaveBeenCalledTimes(5);
+  expect(w.clipboard).toBe("unchanged");
+});
+
+test("paste presets override capture source; changing only handoff options reuses OCR and retains line breaks", async () => {
+  w.luxVersion = "2.2.0";
+  w.settings.ocr3_engine = "windows_app_sdk";
+  w.settings.ocr3_presets = JSON.stringify([
+    { name: "Review", source: "capture", command: "review", action: "view" },
+    {
+      name: "Dialogue",
+      source: "clipboard",
+      command: "game",
+      action: "handoff",
+      translateQueryPrefix: "tr /once /ja:zh",
+      translationLayout: "keep",
+    },
+  ]);
+  const text = "open the\nsettings";
+  w.recognize.mockResolvedValueOnce(result(text));
+  const [row] = await w.query("", false, [sample]);
+  await named(row, "预设 · Review");
+  await named(updated(), "Dialogue · 复用文字");
+  expect(w.input).toBe("tr /once /ja:zh /ocr " + text);
+  expect(w.recognize).toHaveBeenCalledTimes(1);
+  expect(w.calls.some((c) => c.startsWith("capture"))).toBe(false);
+  const [full] = await w.query("last");
+  await named(full, "发送到 tr /once");
+  expect(w.input).toBe("tr /once /ja:zh /ocr " + text);
+  await w.hotkey("tr");
+  expect(w.input.startsWith("tr /ocr ")).toBe(true);
+});
+
 test("ambiguous manual queries stay idle; an intervening clipboard write wins over silent copy", async () => {
   w.settings.ocr3_run_complete_commands = "true";
   w.settings.ocr3_auto_handoff = "true";
@@ -472,4 +672,24 @@ test("ambiguous manual queries stay idle; an intervening clipboard write wins ov
   expect(w.app.workflow.session.last?.delivery).toBe("superseded");
   expect(w.calls).not.toContain("copy");
   expect(w.calls).toContain("notice");
+});
+
+test("filter retry requires an actual filter, and external reference requests wait for a user action", async () => {
+  w.settings.ocr3_engine = "llm";
+  const [ref] = await w.query("tr --lux-ref=" + "b".repeat(32) + " --run");
+  expect(ref.Title).toContain("确认");
+  expect(w.calls).toEqual([]);
+  await w.hotkey("capture");
+  const [full] = await w.query("last");
+  expect(
+    full.Actions?.some((a) => a.Name.includes("再次发送图片给视觉模型")),
+  ).toBe(true);
+  expect(full.Actions?.some((a) => a.Name.includes("关闭滤镜"))).toBe(false);
+  w.settings.ocr3_engine = "windows_app_sdk";
+  w.recognize.mockResolvedValueOnce({ ...result(), filterApplied: true });
+  await w.hotkey("capture");
+  const [filtered] = await w.query("last");
+  expect(
+    filtered.Actions?.filter((a) => a.Name.includes("关闭滤镜")),
+  ).toHaveLength(1);
 });

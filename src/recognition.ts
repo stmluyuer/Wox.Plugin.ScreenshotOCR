@@ -29,7 +29,7 @@ import {
 export function combined(record: RecognitionRecord, raw = false): string {
   return record.pages
     .filter((p) => !p.error)
-    .map((p) => (raw ? p.text : p.formatted))
+    .map((p) => (raw ? p.original?.text ?? p.text : p.formatted))
     .join("\n\n");
 }
 
@@ -63,6 +63,10 @@ export function textForTarget(
     .join("\n\n");
 }
 
+function formattedPage(page: PageResult, mode: TextMode): PageResult {
+  return { ...page, formatted: formatText(page.text, mode, page.lines) };
+}
+
 export function reformat(
   record: RecognitionRecord,
   mode: TextMode,
@@ -70,10 +74,7 @@ export function reformat(
   return {
     ...record,
     mode,
-    pages: record.pages.map((page) => ({
-      ...page,
-      formatted: formatText(page.text, mode, page.lines),
-    })),
+    pages: record.pages.map((page) => formattedPage(page, mode)),
   };
 }
 
@@ -105,6 +106,8 @@ export function deliveryOptions(
   };
 }
 
+type Revision = { index: number; page: PageResult };
+const recentLimit = 5;
 const tempRoot = join(tmpdir(), "wox-ocr-sessions-v3");
 const ownedFolder = /^([1-9]\d*)-[0-9a-f-]{36}$/;
 async function discard(dir: string) {
@@ -123,7 +126,17 @@ async function discard(dir: string) {
 
 // 窗口和回调不持有文件所有权。只回收本插件分配的目录，不按图片来源路径做删除。
 export class Session {
-  last?: RecognitionRecord;
+  // 最近记录只存引用，不复制照片；历史打开项、仍在使用的粘贴行和请求各自持有快照。
+  readonly recent: RecognitionRecord[] = [];
+  private pins = new Map<string, RecognitionRecord>();
+  private selectionKey?: string;
+  private changes = new WeakMap<RecognitionRecord, Revision[]>();
+  readonly candidates = new WeakMap<RecognitionRecord, Revision>();
+  private reference?: { token: string; expires: number; owner?: string };
+  private seen = new Set<string>();
+  get last() {
+    return this.recent[0] as RecognitionRecord | undefined;
+  }
   failed?: RecognitionRecord;
   opened?: RecognitionRecord;
   private directories = new Map<string, string>();
@@ -167,22 +180,131 @@ export class Session {
   }
   async sweep() {
     for (const [id, dir] of this.directories) {
-      if (
-        this.leases.has(id) ||
-        [this.last, this.failed, this.opened].some((item) => item?.id === id)
-      )
-        continue;
+      if (this.leases.has(id) || this.kept(id)) continue;
       this.directories.delete(id);
       await discard(dir);
     }
   }
+  private kept(id: string) {
+    return (
+      this.failed?.id === id ||
+      this.opened?.id === id ||
+      this.recent.some((r) => r.id === id) ||
+      [...this.pins.values()].some((r) => r.id === id)
+    );
+  }
+
+  owns(record: RecognitionRecord) {
+    return this.directories.has(record.id) && this.kept(record.id);
+  }
+
+  selection(key?: string) {
+    if (this.selectionKey === key) return;
+    this.selectionKey = key;
+    if (!this.pins.size) return;
+    this.pins.clear();
+    void this.sweep();
+  }
+
+  pin(key: string, resultId: string, record: RecognitionRecord) {
+    if (key === this.selectionKey) this.pins.set(resultId, record);
+  }
+
+  open(record: RecognitionRecord) {
+    if (!this.owns(record)) return false;
+    this.opened = record;
+    void this.sweep();
+    return true;
+  }
+
   remember(record: RecognitionRecord) {
     if (record.pages.some((p) => !p.error)) {
-      this.last = record;
-      this.failed = undefined;
+      if (!this.recent.includes(record)) this.recent.unshift(record);
+      if (this.recent.length > recentLimit) this.recent.pop();
+      // 期间的普通截图不能夺走仍有效的补框重试入口。
+      if (
+        this.failed === record ||
+        (this.failed && !this.referenceFor(this.failed))
+      )
+        this.failed = undefined;
     } else this.failed = record;
-    // 正在浏览的历史独立持有快照，后台任务结束不能使它的图像和操作失效。
   }
+
+  // 票据只跟随发起补框的任务，不依附于“上一次”。旧查询重放不能触发另一轮截图。
+  beginReference(token: string) {
+    if (this.seen.has(token)) return false;
+    this.seen.add(token);
+    if (this.seen.size > 64) this.seen.delete(this.seen.values().next().value!);
+    this.reference = { token, expires: Date.now() + 90000 };
+    return true;
+  }
+  bindReference(token: string, record: RecognitionRecord) {
+    record.reference = true;
+    if (this.reference?.token === token) this.reference.owner = record.id;
+  }
+  referenceFor(record: RecognitionRecord) {
+    const ref = this.reference;
+    return ref?.owner === record.id &&
+      this.owns(record) &&
+      Date.now() < ref.expires
+      ? ref.token
+      : undefined;
+  }
+  finishReference(record: RecognitionRecord) {
+    if (this.reference?.owner === record.id) this.reference = undefined;
+  }
+
+  // 一次校对或采纳只替换目标页，撤销也不回滚这段时间已修好的其它页。
+  revise(record: RecognitionRecord, before: PageResult, page: PageResult) {
+    const index = record.pages.indexOf(before);
+    if (index < 0 || !this.owns(record) || before === page) return false;
+    const undo = this.changes.get(record) ?? [];
+    undo.push({ index, page: before });
+    if (undo.length > 8) undo.shift();
+    this.changes.set(record, undo);
+    this.candidates.delete(record);
+    record.pages[index] = page;
+    return true;
+  }
+  canUndo(record: RecognitionRecord) {
+    return !!this.changes.get(record)?.length;
+  }
+  undo(record: RecognitionRecord) {
+    if (!this.owns(record)) return false;
+    const step = this.changes.get(record)?.pop();
+    if (!step) return false;
+    record.pages[step.index] = formattedPage(step.page, record.mode);
+    this.candidates.delete(record);
+    return true;
+  }
+  format(record: RecognitionRecord, mode: TextMode) {
+    if (!this.owns(record)) return false;
+    Object.assign(record, reformat(record, mode));
+    const trial = this.candidates.get(record);
+    if (trial) trial.page = formattedPage(trial.page, mode);
+    return true;
+  }
+
+  // 重识别复用原任务的图和页号。即使连续失败也不生成一个脱离批次的单页记录。
+  repair(record: RecognitionRecord, index: number, result: PageResult) {
+    const previous = record.pages[index];
+    if (!previous || !this.owns(record)) return false;
+    const page = {
+      ...result,
+      imagePath: previous.imagePath,
+      captureFallback: previous.captureFallback,
+    };
+    this.candidates.delete(record);
+    if (!previous.error) {
+      if (!page.error) this.candidates.set(record, { index, page });
+    } else {
+      const wasFailed = record.pages.every((p) => !!p.error);
+      record.pages[index] = page;
+      if (!page.error && wasFailed) this.remember(record);
+    }
+    return true;
+  }
+
   async openHistory(source: RecognitionRecord) {
     const { id, dir } = await this.allocate();
     try {
@@ -200,7 +322,10 @@ export class Session {
     }
   }
   async dispose() {
-    this.last = this.failed = this.opened = undefined;
+    this.failed = this.opened = this.reference = undefined;
+    this.recent.length = 0;
+    this.pins.clear();
+    this.seen.clear();
     await this.sweep();
   }
 }
@@ -224,36 +349,6 @@ async function snapshot(
   return original;
 }
 
-// 重试批量结果中的一页时只 OCR 这一页。其余页随新快照保存，释放旧会话时也不丢图。
-export async function restoreBatch(
-  result: RecognitionRecord,
-  previous: RecognitionRecord,
-  index: number,
-  dir: string,
-  signal: AbortSignal,
-) {
-  const replacement = result.pages[0];
-  if (
-    previous.pages.length === 1 ||
-    !previous.pages[index] ||
-    (replacement.error && previous.pages.some((p) => !p.error))
-  )
-    return;
-  const pages: PageResult[] = [];
-  for (const [i, p] of previous.pages.entries()) {
-    signal.throwIfAborted();
-    if (i === index) {
-      pages.push(replacement);
-      continue;
-    }
-    const imagePath = p.imagePath
-      ? await snapshot(p.imagePath, dir, i, "kept").catch(() => undefined)
-      : undefined;
-    pages.push({ ...p, imagePath });
-  }
-  result.pages = pages;
-}
-
 export function errorKey(error: unknown) {
   return error instanceof I18nError ? error.key : "engine_failed";
 }
@@ -270,6 +365,13 @@ interface Request {
   timing?: CaptureTiming;
 }
 
+export function modeFor(settings: PluginSettings) {
+  return settings.textMode === "corrected" &&
+    (settings.format !== "text" || settings.imageMode === "code")
+    ? "raw"
+    : settings.textMode;
+}
+
 // 同一批只保留一个引擎调用在途，避免模型常驻内存和图片解码峰值随文件数增加。
 export async function recognize(request: Request): Promise<RecognitionRecord> {
   const { id, dir, pluginDirectory, settings, images, action, signal, timing } =
@@ -277,11 +379,7 @@ export async function recognize(request: Request): Promise<RecognitionRecord> {
   const engine = settings.defaultOcrProvider;
   const providerRow = findProviderRow(settings, engine);
   const provider = createOcrProvider(engine);
-  const mode =
-    settings.textMode === "corrected" &&
-    (settings.format !== "text" || settings.imageMode === "code")
-      ? "raw"
-      : settings.textMode;
+  const mode = modeFor(settings);
   // 内置引擎在解码时处理自适应缩放，避免 Node 再解码和写回整张 PNG。外部服务保持原始输入。
   const filter =
     settings.imageMode !== "adaptive"
@@ -329,6 +427,7 @@ export async function recognize(request: Request): Promise<RecognitionRecord> {
       );
       if (timing) timing.prepared = performance.now();
       page.skipped = prepared.skipped;
+      page.filterApplied = prepared.path !== page.imagePath;
       signal.throwIfAborted();
       const result = await provider.recognize({
         imagePath: prepared.path,
@@ -343,6 +442,7 @@ export async function recognize(request: Request): Promise<RecognitionRecord> {
       signal.throwIfAborted();
       page.engine = result.providerKey ?? page.engine;
       page.provider = result.providerName;
+      page.filterApplied ||= result.filterApplied === true;
       page.language = result.language;
       page.fallback = result.fallback ?? page.fallback;
       if (!result.text.trim()) throw new I18nError("empty");

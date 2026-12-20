@@ -7,6 +7,7 @@ sealed partial class PaddleImage
     readonly float[] scale;
     public readonly int Width, Height;
     public readonly bool Adaptive;
+    public readonly bool SamplingAdjusted;
     public readonly bool Uniform;
     readonly int background;
     public bool BorderContrast => background != Luma(0);
@@ -77,6 +78,7 @@ sealed partial class PaddleImage
             high - low >= 90 ? median : corner;
         bool invert = adaptive && median < 105 && high - median > (median - low) * 1.5;
         bool stretch = adaptive && high - low is >= 22 and < 140;
+        SamplingAdjusted = invert || stretch;
         scale = new float[256];
         for (int i = 0; i < 256; i++)
         {
