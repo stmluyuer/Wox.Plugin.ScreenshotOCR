@@ -1,34 +1,31 @@
-param(
+﻿param(
   [Parameter(Mandatory = $true)]
   [string]$OutputPath
 )
 
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-
-$directory = [System.IO.Path]::GetDirectoryName($OutputPath)
-if (-not [System.IO.Directory]::Exists($directory)) {
-  [System.IO.Directory]::CreateDirectory($directory) | Out-Null
-}
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 try {
-  if (-not [System.Windows.Forms.Clipboard]::ContainsImage()) {
-    @{ status = "empty" } | ConvertTo-Json -Compress
-    exit 3
-  }
-
+  Add-Type -AssemblyName System.Windows.Forms
+  Add-Type -AssemblyName System.Drawing
   $image = [System.Windows.Forms.Clipboard]::GetImage()
   if ($null -eq $image) {
     @{ status = "empty" } | ConvertTo-Json -Compress
-    exit 3
+    exit 0
   }
-
-  $image.Save($OutputPath, [System.Drawing.Imaging.ImageFormat]::Png)
-  $image.Dispose()
+  try {
+    $stream = [System.IO.File]::Open($OutputPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+    try {
+      $image.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+      $stream.Dispose()
+    }
+  } finally {
+    $image.Dispose()
+  }
   @{ status = "ok"; path = $OutputPath } | ConvertTo-Json -Compress
-  exit 0
 } catch {
-  @{ status = "error"; message = $_.Exception.Message } | ConvertTo-Json -Compress
+  @{ status = "error" } | ConvertTo-Json -Compress
   exit 1
 }
-

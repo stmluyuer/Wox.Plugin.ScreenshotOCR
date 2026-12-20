@@ -17,9 +17,14 @@ export type ScreenshotCaptureMethod = "wox" | "builtin";
 export interface CapturedImage {
   path: string;
   source: ImageSource;
+  owned?: boolean;
+  fallback?: string;
 }
 
 export type OcrProviderName =
+  | "balanced"
+  | "paddle_v6"
+  | "paddle"
   | "windows_app_sdk"
   | "snipping_tool"
   | "wechat_qq"
@@ -29,6 +34,7 @@ export type OcrProviderName =
   | "bing"
   | "google_vision"
   | "llm"
+  | "bridge"
   | "offline";
 
 export interface OcrProviderSettingsRow {
@@ -45,28 +51,59 @@ export interface OcrProviderSettingsRow {
 
 export interface PluginSettings {
   defaultOcrProvider: OcrProviderName;
-  defaultCommand: "translate" | "capture" | "clipboard";
+  defaultCommand: "translate" | "capture" | "clipboard" | "copy";
   screenshotCaptureMethod: ScreenshotCaptureMethod;
   providerRows: OcrProviderSettingsRow[];
   requestTimeoutMs: number;
   autoTranslateAfterOcr: boolean;
   autoExecuteCommands: boolean;
-  autoRecognizeSelectedImage: boolean;
   skipConfirmAfterSelection: boolean;
   translateQueryPrefix: string;
+  translationLayout?: "auto" | "paragraphs" | "keep";
+  windowsLanguage: string;
+  modelsRoot?: string;
+  allowSystemFallback?: boolean;
+  offlineCommand: string;
+  offlineLanguages: string;
+  copyNotice: boolean;
+  autoRecognizeSelection: boolean;
+  historyMode: "off" | "text" | "images";
+  historyLimit: number;
+  historyDays: number;
+  imageMode: ImageMode;
+  textMode: TextMode;
+  format: RecognitionFormat;
+  presets: Preset[];
+  presetErrors: string[];
+}
+
+// 只在本次截图的调用栈中传递，不属于历史记录或外部服务请求体。
+export interface CaptureTiming {
+  start: number;
+  snapshot?: number;
+  prepared?: number;
+  recognized?: number;
+  session?: number;
+  native?: Record<string, unknown>;
 }
 
 export interface OcrRequest {
+  timing?: CaptureTiming;
   imagePath: string;
   settings: PluginSettings;
   providerRow?: OcrProviderSettingsRow;
   pluginDirectory?: string;
+  format?: RecognitionFormat;
+  signal?: AbortSignal;
 }
 
 export interface OcrResult {
   text: string;
   providerName: string;
-  providerKey?: string;
+  providerKey?: OcrProviderName;
+  lines?: OcrLine[];
+  language?: string;
+  fallback?: string;
 }
 
 export interface OcrProvider {
@@ -79,9 +116,87 @@ export interface ScreenshotProvider {
     ctx: Context,
     captureMethod: ScreenshotCaptureMethod,
     skipConfirm?: boolean,
+    signal?: AbortSignal,
   ): Promise<CapturedImage | null>;
 }
 
 export interface ClipboardImageProvider {
-  readImage(): Promise<CapturedImage | null>;
+  readImage(signal?: AbortSignal): Promise<CapturedImage | null>;
+}
+
+export type FinishAction = "view" | "copy" | "handoff";
+export type ImageMode =
+  | "adaptive"
+  | "none"
+  | "general"
+  | "game"
+  | "document"
+  | "code"
+  | "manga";
+export type TextMode =
+  | "corrected"
+  | "raw"
+  | "smart"
+  | "plain"
+  | "single"
+  | "code";
+export type RecognitionFormat =
+  | "text"
+  | "markdown"
+  | "table"
+  | "formula"
+  | "handwriting"
+  | "layout";
+export interface Preset {
+  name: string;
+  command: string;
+  source: ImageSource;
+  engine?: OcrProviderName;
+  imageMode?: ImageMode;
+  textMode?: TextMode;
+  format?: RecognitionFormat;
+  action?: FinishAction;
+  skipConfirm?: boolean;
+}
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+export interface OcrLine {
+  text: string;
+  refined?: string;
+  breakBefore?: boolean;
+  language?: string;
+  box?: Box;
+}
+export interface PageResult {
+  imagePath?: string;
+  text: string;
+  formatted: string;
+  lines: OcrLine[];
+  provider: string;
+  language?: string;
+  fallback?: string;
+  error?: string;
+  engine: OcrProviderName;
+  imageMode: ImageMode;
+  format: RecognitionFormat;
+  skipped?: string;
+  captureFallback?: string;
+}
+export interface RecognitionRecord {
+  id: string;
+  at: number;
+  pages: PageResult[];
+  mode: TextMode;
+  action: FinishAction;
+  delivery:
+    | "pending"
+    | "shown"
+    | "copied"
+    | "requested"
+    | "failed"
+    | "superseded";
 }

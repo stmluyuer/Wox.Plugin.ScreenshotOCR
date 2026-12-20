@@ -1,839 +1,575 @@
-import {
-  ActionContext,
+import type {
   Context,
   Plugin,
   PluginInitParams,
-  PublicAPI,
   Query,
   Result,
-  UpdatableResult,
-  WoxImage,
+  ResultAction,
 } from "@wox-launcher/wox-plugin";
-import { existsSync } from "node:fs";
 import { basename, extname } from "node:path";
-import { buildTranslateHandoff, parseCommand } from "./commands";
-import { createOcrProvider, providerDisplayName, providerI18nKey } from "./ocr";
+import { existsSync } from "node:fs";
+import { parseCommand, type OcrCommand } from "./commands";
 import {
-  createClipboardImageProvider,
-  createScreenshotProvider,
-  PlatformUnsupportedError,
-} from "./platform";
-import { findProviderRow, isLocalOcrProvider, loadSettings } from "./settings";
-import {
-  CapturedImage,
-  ClipboardImageProvider,
-  I18nError,
-  OcrProviderName,
-  PluginSettings,
-  ScreenshotProvider,
-} from "./types";
+  getSetting,
+  readSettingValues,
+  parseSettings,
+  loadSettings,
+  isLocalOcrProvider,
+} from "./settings";
+import { SettingsPage } from "./settings-page";
+import { LocalModels, packs, hasModels, modelKeys } from "./engines/models";
+import { Host, action, sessionID } from "./host";
+import { Workflow } from "./workflow";
+import { HistoryStore } from "./storage";
+import { Results, info, imagePreview } from "./view";
+import { errorKey, options } from "./recognition";
+import { providerDisplayName } from "./ocr";
+import type { FinishAction, PluginSettings } from "./types";
 
-let api: PublicAPI;
-let pluginDirectory = "";
-let screenshotProvider: ScreenshotProvider;
-let clipboardImageProvider: ClipboardImageProvider;
-const runningAutoRuns = new Map<string, string>();
-let captureWorkflowInProgress = false;
-
-const PLUGIN_ICON: WoxImage = {
-  ImageType: "relative",
-  ImageData: "images/app.svg",
-};
-const IMAGE_FILE_EXTENSIONS = new Set([
-  ".png",
+const supported = new Set([
   ".jpg",
   ".jpeg",
-  ".jfif",
-  ".webp",
-  ".gif",
+  ".png",
   ".bmp",
-  ".tif",
+  ".gif",
+  ".webp",
   ".tiff",
-  ".avif",
+  ".tif",
+  ".jfif",
   ".heic",
   ".heif",
+  ".avif",
 ]);
+type Command = Extract<OcrCommand, { kind: "image" }>;
 
-async function t(ctx: Context, key: string): Promise<string> {
-  try {
-    const value = await api.GetTranslation(ctx, key);
-    return value.trim() === "" ? key : value;
-  } catch {
-    return key;
-  }
-}
+export class ScreenshotOCR {
+  host!: Host;
+  workflow!: Workflow;
+  private results!: Results;
+  private models!: LocalModels;
+  private cache?: Promise<PluginSettings>;
+  private cacheEnabled = false;
+  private revision = 0;
+  private lastAuto = "";
+  private cleanup?: NodeJS.Timeout;
 
-async function resolveI18nMessage(
-  ctx: Context,
-  key: string,
-  params: Record<string, string>,
-  fallback: string,
-): Promise<string> {
-  let msg = await t(ctx, key);
-  if (msg === key) return fallback;
-  // Keep interpolation local so provider and platform errors can share i18n keys.
-  for (const [k, v] of Object.entries(params)) {
-    msg = msg.replace(`{${k}}`, v);
-  }
-  return msg;
-}
-
-async function buildHelpResult(ctx: Context): Promise<Result> {
-  const cmd = await t(ctx, "help_preview_command");
-  const desc = await t(ctx, "help_preview_description");
-  const title = await t(ctx, "help_title");
-  const settings = await loadSettings(api, ctx);
-  const def = settings.defaultCommand;
-  const actionName =
-    def === "clipboard"
-      ? await t(ctx, "action_clipboard")
-      : def === "capture"
-        ? await t(ctx, "action_capture")
-        : await t(ctx, "action_translate_capture");
-  return {
-    Title: title,
-    SubTitle: await t(ctx, "help_subtitle"),
-    Icon: PLUGIN_ICON,
-    Score: 100,
-    Preview: {
-      PreviewType: "markdown",
-      PreviewData: [
-        `# ${title}`,
-        "",
-        `| ${cmd} | ${desc} |`,
-        "| --- | --- |",
-        `| ocr capture / cap | ${await t(ctx, "help_preview_capture")} |`,
-        `| ocr clipboard / cb | ${await t(ctx, "help_preview_clipboard")} |`,
-        `| ocr file <path> / f <path> | ${await t(ctx, "help_preview_file")} |`,
-        `| ocr translate / tr | ${await t(ctx, "help_preview_translate")} |`,
-        `| ocr clipboard translate / cb tr | ${await t(ctx, "help_preview_clipboard_translate")} |`,
-        `| ocr <command> --run | ${await t(ctx, "help_preview_auto_run")} |`,
-      ].join("\n"),
-      PreviewProperties: {},
-    },
-    Actions: [
-      {
-        Name: actionName,
-        IsDefault: true,
-        PreventHideAfterAction: true,
-        Action: async (actionCtx: Context, actionContext: ActionContext) => {
-          if (def === "clipboard") {
-            await runWorkflow(actionCtx, actionContext, "clipboard", false);
-          } else {
-            await runWorkflow(
-              actionCtx,
-              actionContext,
-              "capture",
-              def === "translate",
-            );
-          }
-        },
-      },
-    ],
-  };
-}
-
-async function buildUnknownResult(
-  ctx: Context,
-  i18nKey: string,
-  i18nParams: Record<string, string>,
-  fallbackMessage: string,
-): Promise<Result> {
-  let message = await t(ctx, i18nKey);
-  for (const [k, v] of Object.entries(i18nParams)) {
-    message = message.replace(`{${k}}`, v);
-  }
-  return {
-    Title: message || fallbackMessage,
-    SubTitle: await t(ctx, "unknown_help_subtitle"),
-    Icon: PLUGIN_ICON,
-    Score: 100,
-  };
-}
-
-async function buildImageCommandResult(
-  ctx: Context,
-  source: "capture" | "clipboard" | "file",
-  translate: boolean,
-  filePath?: string,
-): Promise<Result> {
-  const title =
-    source === "capture"
-      ? translate
-        ? await t(ctx, "action_translate_capture")
-        : await t(ctx, "action_capture")
-      : source === "clipboard"
-        ? translate
-          ? await t(ctx, "action_translate_clipboard")
-          : await t(ctx, "action_clipboard")
-        : await t(ctx, "action_file");
-
-  return {
-    Title: title,
-    SubTitle: await t(ctx, "result_ready"),
-    Icon: PLUGIN_ICON,
-    Score: 100,
-    Preview: {
-      PreviewType: "markdown",
-      PreviewData: filePath ? `# ${title}\n\n${filePath}` : `# ${title}`,
-      PreviewProperties: {},
-    },
-    Actions: [
-      {
-        Name: title,
-        IsDefault: true,
-        PreventHideAfterAction: true,
-        Action: async (actionCtx: Context, actionContext: ActionContext) => {
-          await runWorkflow(
-            actionCtx,
-            actionContext,
-            source,
-            translate,
-            filePath,
-          );
-        },
-      },
-    ],
-  };
-}
-
-async function buildAutoRunResult(
-  ctx: Context,
-  resultId: string,
-  source: "capture" | "clipboard" | "file",
-  translate: boolean,
-  filePath?: string,
-): Promise<Result> {
-  const result = await buildImageCommandResult(
-    ctx,
-    source,
-    translate,
-    filePath,
-  );
-  return {
-    ...result,
-    Id: resultId,
-    SubTitle: await t(ctx, "result_auto_running"),
-  };
-}
-
-function resolveImageFile(filePath?: string): CapturedImage {
-  if (!filePath || !existsSync(filePath)) {
-    throw new I18nError(
-      "error_image_file_missing",
-      { path: filePath || "" },
-      `Image file does not exist: ${filePath || ""}`,
-    );
-  }
-  return { path: filePath, source: "file" };
-}
-
-async function resolveImage(
-  ctx: Context,
-  source: "capture" | "clipboard" | "file",
-  settings: PluginSettings,
-  skipConfirm: boolean,
-  filePath?: string,
-): Promise<CapturedImage | null> {
-  if (source === "file") {
-    return resolveImageFile(filePath);
-  }
-
-  if (source === "capture") {
-    return screenshotProvider.captureRegion(
-      ctx,
-      settings.screenshotCaptureMethod,
-      skipConfirm,
-    );
-  }
-
-  return clipboardImageProvider.readImage();
-}
-
-async function updateStatus(
-  ctx: Context,
-  resultId: string,
-  title: string,
-  subtitle?: string,
-): Promise<boolean> {
-  return api.UpdateResult(ctx, {
-    Id: resultId,
-    Title: title,
-    SubTitle: subtitle,
-    Icon: PLUGIN_ICON,
-  } as UpdatableResult);
-}
-
-async function recognizeImage(
-  settings: PluginSettings,
-  provider: OcrProviderName,
-  image: CapturedImage,
-): Promise<{
-  text: string;
-  providerName: string;
-  providerI18nKey: string;
-  providerI18nParams: Record<string, string>;
-}> {
-  const providerRow = findProviderRow(settings, provider);
-  const ocrProvider = createOcrProvider(provider);
-  const result = await ocrProvider.recognize({
-    imagePath: image.path,
-    settings,
-    providerRow,
-    pluginDirectory,
-  });
-  const pName =
-    result.providerName || providerDisplayName(provider, providerRow);
-  let pKey = providerI18nKey(provider);
-  const pParams: Record<string, string> = {};
-  // LLM providers include the model in the display name; expose it for i18n.
-  if (provider === "llm") {
-    const match = pName.match(/\((.+)\)$/);
-    if (match) {
-      pKey = "provider_llm_with_model";
-      pParams.model = match[1];
+  async init(ctx: Context, params: PluginInitParams) {
+    const host = (this.host = new Host(params));
+    const data = await host.init(ctx);
+    this.models = new LocalModels(data, host.directory);
+    const history = new HistoryStore(data);
+    const workflow = (this.workflow = new Workflow(host, history));
+    await workflow.session.init();
+    this.results = new Results(workflow);
+    const api = host.api;
+    const maintenance = async () => {
+      try {
+        await history.maintain(await this.settings(ctx));
+      } catch {
+        /* 历史打开或写入时再显示存储错误。 */
+      }
+    };
+    const page =
+      typeof api.OnGetDynamicSetting === "function"
+        ? new SettingsPage(this.models.root)
+        : undefined;
+    if (api.OnSettingChanged) {
+      try {
+        await api.OnSettingChanged(ctx, (_ctx, key, value) => {
+          page?.update(key, value);
+          // 仅切换设置页，不清空识别配置缓存或历史结果。
+          if (key === "settings_section") return;
+          this.cache = undefined;
+          workflow.invalidateHistory();
+          if (key.startsWith("history_")) void maintenance();
+        });
+        this.cacheEnabled = true;
+      } catch {
+        this.cacheEnabled = false;
+      }
     }
+    if (page) {
+      // Node 宿主同步请求动态定义；先复用启动时的设置读取，之后由变更回调更新。
+      const [values, section] = await Promise.all([
+        readSettingValues(api, ctx),
+        getSetting(api, ctx, "settings_section", "closed"),
+      ]);
+      page.initialize(values, section);
+      if (this.cacheEnabled)
+        this.cache = Promise.resolve(parseSettings(values, this.models.root));
+      await api
+        .OnGetDynamicSetting(ctx, (_ctx, key) => page.definition(key))
+        .catch(() => undefined);
+    }
+    if (api.OnLeavePluginQuery)
+      await api
+        .OnLeavePluginQuery(ctx, (c) => workflow.leave(c))
+        .catch(() => undefined);
+    if (api.OnUnload)
+      await api.OnUnload(ctx, () => this.dispose()).catch(() => undefined);
+    await maintenance();
+    this.cleanup = setInterval(() => void maintenance(), 3600_000);
+    this.cleanup.unref();
   }
-  return {
-    text: result.text.trim(),
-    providerName: pName,
-    providerI18nKey: pKey,
-    providerI18nParams: pParams,
-  };
-}
+  async dispose() {
+    this.revision++;
+    clearInterval(this.cleanup);
+    this.models.close();
+    await this.workflow.shutdown();
+  }
+  private settings(ctx: Context) {
+    if (!this.cacheEnabled)
+      return loadSettings(this.host.api, ctx, this.models.root);
+    return (this.cache ??= loadSettings(this.host.api, ctx, this.models.root));
+  }
 
-async function openTranslation(
-  ctx: Context,
-  prefix: string,
-  text: string,
-): Promise<void> {
-  await api.ChangeQuery(ctx, buildTranslateHandoff(prefix, text));
-}
+  private modelMenu(): Result[] {
+    const { models, host } = this;
+    const { say } = host;
+    if (process.platform !== "win32")
+      return [
+        info(
+          say(
+            "内置 PP-OCR 需要 Windows x64",
+            "The bundled PP-OCR engine requires Windows x64",
+          ),
+          say("其他平台可选择 Tesseract", "Use Tesseract on other platforms"),
+        ),
+      ];
+    const running = say(
+      "正在校验或下载模型…",
+      "Checking or downloading models…",
+    );
+    const notice = say(
+      "仅下载所选模型，在本机校验，不发送截图。",
+      "Downloads only the selected models. Checks them locally, never sends screenshots.",
+    );
+    if (models.busy) return [info(running, notice)];
+    const rows = modelKeys.map((key, index): Result => {
+      const pack = packs[key];
+      const installed = hasModels(models.root, key);
+      const size = ((pack.det + pack.rec) / 1048576).toFixed(1) + " MiB";
+      const label = installed
+        ? say("校验并修复模型", "Verify and repair models")
+        : say("下载本地模型", "Download local models");
+      const ready = say("本地模型已安装 · ", "Installed · ") + pack.name;
+      const hint =
+        key === "paddle_v6"
+          ? say(
+              "本地默认首选 · 失败或空结果时回退 Windows OCR",
+              "Local default · Windows OCR if unavailable or empty",
+            )
+          : say(
+              "兼容旧版 · 可在设置或结果操作中单独选用",
+              "Legacy model · Choose in settings or result actions",
+            );
+      return {
+        ...info(
+          installed ? ready : say("安装 ", "Install ") + pack.name,
+          size + " · " + hint,
+          110 - index,
+        ),
+        Actions: [
+          action(
+            host,
+            label,
+            async (ctx, a) => {
+              if (models.busy || !(await host.stillVisible(ctx, a.ResultId)))
+                return;
+              if (
+                !(await host.update(ctx, a.ResultId, {
+                  Title: running,
+                  SubTitle: pack.name + " · " + notice,
+                }))
+              )
+                return;
+              void models
+                .install(key)
+                .then(async () => {
+                  this.cache = undefined;
+                  await host.update(ctx, a.ResultId, {
+                    Title: ready,
+                    SubTitle: size + " · " + hint,
+                  });
+                  await host.notify(ctx, ready);
+                })
+                .catch(async () => {
+                  const message = say(
+                    "模型校验或下载失败，请检查网络后在 ocr models 重试。",
+                    "Download or verification failed. Check your network and retry in ocr models.",
+                  );
+                  await host.update(ctx, a.ResultId, {
+                    Title: pack.name + " · " + message,
+                  });
+                  await host.notify(ctx, message);
+                });
+            },
+            true,
+          ),
+        ],
+      };
+    });
+    rows.push(info("RapidAI / RapidOCR · ModelScope", notice, 50));
+    return rows;
+  }
 
-async function buildOcrTextActions(ctx: Context, prefix: string, text: string) {
-  return [
-    {
-      Name: await t(ctx, "action_copy_text"),
-      IsDefault: true,
-      Action: async (copyCtx: Context) => {
-        await api.Copy(copyCtx, { type: "text", text });
-      },
-    },
-    {
-      Name: await t(ctx, "action_translate_text"),
-      Action: async (translateCtx: Context) => {
-        await openTranslation(translateCtx, prefix, text);
-      },
-    },
-  ];
-}
-
-async function describeOcrFailure(ctx: Context, error: unknown) {
-  const rawMessage = error instanceof Error ? error.message : String(error);
-  await api.Log(
-    ctx,
-    "Error",
-    error instanceof Error ? error.stack || error.message : rawMessage,
-  );
-  if (error instanceof PlatformUnsupportedError) {
-    return {
-      title: await resolveI18nMessage(
-        ctx,
-        error.i18nKey,
-        error.i18nParams,
-        rawMessage,
+  private runRow(
+    query: Query,
+    settings: PluginSettings,
+    cmd: Command,
+    key: string,
+    score = 100,
+    shortcut?: string,
+  ): Result {
+    const host = this.host;
+    const say = host.say;
+    const label =
+      cmd.source === "capture"
+        ? cmd.action === "copy"
+          ? say("截图并复制文字", "Capture and copy text")
+          : cmd.action === "handoff"
+            ? say("截图并发送到 ", "Capture and send to ") +
+              settings.translateQueryPrefix
+            : say("截图并查看文字", "Capture and view text")
+        : cmd.source === "clipboard"
+          ? say("识别剪贴板图片", "Recognize clipboard image")
+          : cmd.filePath
+            ? basename(cmd.filePath)
+            : say("选择图片文件", "Choose an image");
+    const selected = options(settings, cmd.preset);
+    const first = cmd.preset?.name || label;
+    const verbs: Record<FinishAction, string> = {
+      view: say("识别并查看", "Recognize and view"),
+      copy: say("识别并复制", "Recognize and copy"),
+      handoff:
+        say("识别并发送到 ", "Recognize and send to ") +
+        settings.translateQueryPrefix,
+    };
+    const actions: ResultAction[] = [
+      cmd.action,
+      ...(["view", "copy", "handoff"] as const).filter((a) => a !== cmd.action),
+    ].map((verb, i) =>
+      action(
+        host,
+        verbs[verb],
+        (ctx, a) =>
+          this.workflow.start(
+            ctx,
+            {
+              key,
+              owner: sessionID(ctx, query),
+              source: cmd.source,
+              files: cmd.filePath ? [cmd.filePath] : undefined,
+              preset: cmd.preset,
+              action: verb,
+              resultId: a.ResultId,
+            },
+            settings,
+          ),
+        i === 0,
       ),
-      subtitle: undefined,
-      rawMessage,
+    );
+    const sub = [
+      shortcut,
+      providerDisplayName(selected.defaultOcrProvider),
+      verbs[cmd.action],
+    ]
+      .filter(Boolean)
+      .join("  ·  ");
+    return {
+      ...info(first, sub, score),
+      Actions: actions,
+      ...(cmd.filePath && existsSync(cmd.filePath)
+        ? { Preview: imagePreview(cmd.filePath) }
+        : {}),
     };
   }
-  return {
-    title: await t(ctx, "result_failed"),
-    subtitle:
-      error instanceof I18nError
-        ? await resolveI18nMessage(ctx, error.key, error.params, rawMessage)
-        : rawMessage,
-    rawMessage,
-  };
-}
 
-async function runWorkflow(
-  ctx: Context,
-  actionContext: ActionContext,
-  source: "capture" | "clipboard" | "file" | "selection",
-  translate: boolean,
-  filePath?: string,
-  automaticSettings?: PluginSettings,
-): Promise<void> {
-  // ShowApp 会切走当前的图片选择查询，选择流程应就地更新结果。
-  const isSelection = source === "selection";
-  let ownsCaptureWorkflow = false;
-  if (source === "capture") {
-    if (captureWorkflowInProgress) {
-      await api.Log(
-        ctx,
-        "Warning",
-        "Ignored duplicate screenshot workflow while another capture is still running.",
-      );
-      return;
-    }
-    captureWorkflowInProgress = true;
-    ownsCaptureWorkflow = true;
-  }
-
-  const settings = automaticSettings ?? (await loadSettings(api, ctx));
-  const shouldTranslate = translate || settings.autoTranslateAfterOcr;
-  const provider = settings.defaultOcrProvider;
-
-  try {
-    // Long-running work updates the existing Wox result instead of returning
-    // a new result list, which keeps keyboard focus and action state stable.
-    const started = await updateStatus(
-      ctx,
-      actionContext.ResultId,
-      source === "capture"
-        ? await t(ctx, "result_capture_processing")
-        : source === "clipboard"
-          ? await t(ctx, "result_clipboard_processing")
-          : await t(ctx, "result_processing"),
-    );
-    if (isSelection && !started) return;
-
-    const image = await resolveImage(
-      ctx,
-      isSelection ? "file" : source,
-      settings,
-      settings.skipConfirmAfterSelection,
-      filePath,
-    );
-    if (!image) {
-      // A null image means a normal user cancellation or empty clipboard.
-      const title =
-        source === "clipboard"
-          ? await t(ctx, "result_no_clipboard_image")
-          : await t(ctx, "result_cancelled");
-      await updateStatus(ctx, actionContext.ResultId, title);
-      if (!isSelection) await api.ShowApp(ctx);
-      return;
-    }
-
-    const processingTitle = await t(ctx, "result_processing");
-    const processing = await updateStatus(
-      ctx,
-      actionContext.ResultId,
-      processingTitle,
-      image.path,
-    );
-    if (isSelection && !processing) return;
-    const ocr = await recognizeImage(settings, provider, image);
-    const displayName = await resolveI18nMessage(
-      ctx,
-      ocr.providerI18nKey,
-      ocr.providerI18nParams,
-      ocr.providerName,
-    );
-    if (ocr.text === "") {
-      // Empty OCR is a valid provider response, not an exception.
-      await updateStatus(
-        ctx,
-        actionContext.ResultId,
-        await t(ctx, "result_empty"),
-        displayName,
-      );
-      if (!isSelection) await api.ShowApp(ctx);
-      return;
-    }
-
-    if (shouldTranslate) {
-      if (
-        isSelection &&
-        !(await updateStatus(
-          ctx,
-          actionContext.ResultId,
-          processingTitle,
-          image.path,
-        ))
-      ) {
-        return;
-      }
-      await openTranslation(ctx, settings.translateQueryPrefix, ocr.text);
-      if (!isSelection) await api.ShowApp(ctx);
-      return;
-    }
-
-    if (!isSelection) await api.ShowApp(ctx);
-    await api.UpdateResult(ctx, {
-      Id: actionContext.ResultId,
-      Title: ocr.text,
-      SubTitle: `${displayName} | ${image.path}`,
-      Icon: PLUGIN_ICON,
-      Preview: {
-        PreviewType: "markdown",
-        PreviewData: [
-          `# ${await t(ctx, "preview_text")}`,
-          "",
-          ocr.text,
-          "",
-          `## ${await t(ctx, "preview_provider")}`,
-          displayName,
-          "",
-          `## ${await t(ctx, "preview_source_image")}`,
-          image.path,
-        ].join("\n"),
-        PreviewProperties: {},
-      },
-      Actions: await buildOcrTextActions(
-        ctx,
-        settings.translateQueryPrefix,
-        ocr.text,
-      ),
-    } as UpdatableResult);
-  } catch (error) {
-    const { title, subtitle, rawMessage } = await describeOcrFailure(ctx, error);
-    if (!isSelection) await api.ShowApp(ctx);
-    await api.UpdateResult(ctx, {
-      Id: actionContext.ResultId,
-      Title: title,
-      SubTitle: subtitle,
-      Icon: PLUGIN_ICON,
-      Preview: {
-        PreviewType: "markdown",
-        PreviewData: `# ${title}\n\n${subtitle || rawMessage}`,
-        PreviewProperties: {},
-      },
-    } as UpdatableResult);
-  } finally {
-    if (ownsCaptureWorkflow) {
-      captureWorkflowInProgress = false;
-    }
-  }
-}
-
-async function buildSelectedImageResult(
-  ctx: Context,
-  filePath: string,
-): Promise<Result> {
-  return {
-    Title: basename(filePath),
-    SubTitle: filePath,
-    Icon: PLUGIN_ICON,
-    Score: 100,
-    Preview: {
-      PreviewType: "image",
-      PreviewData: `absolute:${filePath}`,
-      PreviewProperties: {},
-    },
-    Actions: [
-      {
-        Name: await t(ctx, "action_recognize_selected_image"),
-        IsDefault: true,
-        PreventHideAfterAction: true,
-        Action: async (actionCtx, actionContext) => {
-          await runWorkflow(
-            actionCtx,
-            actionContext,
-            "selection",
-            false,
-            filePath,
-          );
-        },
-      },
-      {
-        Name: await t(ctx, "action_translate_selected_image"),
-        PreventHideAfterAction: true,
-        Action: async (actionCtx, actionContext) => {
-          await runWorkflow(
-            actionCtx,
-            actionContext,
-            "selection",
-            true,
-            filePath,
-          );
-        },
-      },
-    ],
-  };
-}
-
-async function runBatchWorkflow(
-  ctx: Context,
-  actionContext: ActionContext,
-  filePaths: string[],
-  translate: boolean,
-): Promise<void> {
-  const settings = await loadSettings(api, ctx);
-  const resultId = actionContext.ResultId;
-  const recognizedTexts: string[] = [];
-  const failures: string[] = [];
-  for (const [index, filePath] of filePaths.entries()) {
-    const progress = await resolveI18nMessage(
-      ctx,
-      "result_batch_processing",
-      { current: String(index + 1), total: String(filePaths.length) },
-      `Recognizing image ${index + 1}/${filePaths.length}`,
-    );
-    await updateStatus(ctx, resultId, progress, filePath);
-    try {
-      const image = resolveImageFile(filePath);
-      const ocr = await recognizeImage(
-        settings,
-        settings.defaultOcrProvider,
-        image,
-      );
-      if (ocr.text === "") {
-        failures.push(`- ${filePath} — ${await t(ctx, "result_empty")}`);
-      } else {
-        recognizedTexts.push(ocr.text);
-      }
-    } catch (error) {
-      const { title, subtitle } = await describeOcrFailure(ctx, error);
-      failures.push(`- ${filePath} — ${subtitle ?? title}`);
-    }
-  }
-
-  const text = recognizedTexts.join("\n\n");
-  // 有失败时保留本页的逐图原因，用户仍可从结果翻译已识别的文字。
-  if (failures.length === 0 && (translate || settings.autoTranslateAfterOcr)) {
-    await openTranslation(ctx, settings.translateQueryPrefix, text);
-    return;
-  }
-
-  const summary = await resolveI18nMessage(
-    ctx,
-    "result_batch_summary",
-    {
-      success: String(recognizedTexts.length),
-      failed: String(failures.length),
-    },
-    `${recognizedTexts.length} recognized, ${failures.length} failed`,
-  );
-  const preview = text ? [`# ${await t(ctx, "preview_text")}`, "", text] : [];
-  if (failures.length > 0) {
-    preview.push("", `## ${await t(ctx, "result_failed")}`, "", ...failures);
-  }
-  const actions = text
-    ? await buildOcrTextActions(ctx, settings.translateQueryPrefix, text)
-    : [];
-  await api.UpdateResult(ctx, {
-    Id: resultId,
-    Title: text || (await t(ctx, "result_batch_no_text")),
-    SubTitle: summary,
-    Icon: PLUGIN_ICON,
-    Preview: {
-      PreviewType: "markdown",
-      PreviewData: preview.join("\n"),
-      PreviewProperties: {},
-    },
-    Actions: actions,
-  } as UpdatableResult);
-}
-
-async function buildBatchResult(
-  ctx: Context,
-  filePaths: string[],
-): Promise<Result> {
-  const title = await t(ctx, "action_recognize_selected_images");
-  return {
-    Title: title,
-    SubTitle: await resolveI18nMessage(
-      ctx,
-      "result_selected_images_count",
-      { count: String(filePaths.length) },
-      `${filePaths.length} images`,
-    ),
-    Icon: PLUGIN_ICON,
-    Score: 99,
-    Actions: [
-      {
-        Name: title,
-        IsDefault: true,
-        PreventHideAfterAction: true,
-        Action: async (actionCtx, actionContext) => {
-          await runBatchWorkflow(actionCtx, actionContext, filePaths, false);
-        },
-      },
-      {
-        Name: await t(ctx, "action_translate_selected_images"),
-        PreventHideAfterAction: true,
-        Action: async (actionCtx, actionContext) => {
-          await runBatchWorkflow(actionCtx, actionContext, filePaths, true);
-        },
-      },
-    ],
-  };
-}
-
-function autoRunKey(
-  query: Query,
-  source: "capture" | "clipboard" | "file",
-  translate: boolean,
-  filePath?: string,
-): string {
-  return [
-    query.Type,
-    query.TriggerKeyword,
-    query.Search.trim().toLowerCase(),
-    source,
-    translate ? "translate" : "ocr",
-    filePath || "",
-  ].join("|");
-}
-
-function queueAutoRun(
-  ctx: Context,
-  resultId: string,
-  key: string,
-  source: "capture" | "clipboard" | "file",
-  translate: boolean,
-  filePath?: string,
-): void {
-  if (runningAutoRuns.get(key)) {
-    return;
-  }
-
-  runningAutoRuns.set(key, resultId);
-  // Defer execution until Wox has rendered the placeholder result we update.
-  setTimeout(() => {
-    void runWorkflow(
-      ctx,
-      {
-        ResultId: resultId,
-        ResultActionId: "auto_run",
-        ContextData: {},
-      },
-      source,
-      translate,
-      filePath,
-    ).finally(() => {
-      // Keep the key briefly to absorb duplicate query refreshes from Wox.
-      setTimeout(() => {
-        if (runningAutoRuns.get(key) === resultId) {
-          runningAutoRuns.delete(key);
-        }
-      }, 1500);
-    });
-  }, 0);
-}
-
-async function querySelectedImages(
-  ctx: Context,
-  query: Query,
-): Promise<Result[]> {
-  if (query.Selection.Type !== "file") return [];
-  const filePaths = query.Selection.FilePaths.filter((filePath) =>
-    IMAGE_FILE_EXTENSIONS.has(extname(filePath).toLowerCase()),
-  );
-  if (filePaths.length === 0) return [];
-
-  const results = await Promise.all(
-    filePaths.map((filePath) => buildSelectedImageResult(ctx, filePath)),
-  );
-  if (filePaths.length > 1) {
-    results.push(await buildBatchResult(ctx, filePaths));
-    return results;
-  }
-  if (query.Selection.FilePaths.length !== 1) return results;
-
-  const settings = await loadSettings(api, ctx);
-  if (!settings.autoRecognizeSelectedImage || !isLocalOcrProvider(settings)) {
-    return results;
-  }
-
-  const resultId = `selected-image:${query.Id}`;
-  const pendingResult: Result = {
-    ...results[0],
-    Id: resultId,
-    SubTitle: await t(ctx, "result_auto_running"),
-    Actions: [],
-  };
-  if (!(await api.PushResults(ctx, query, [pendingResult]))) return [];
-
-  // 宿主已接收占位结果，识别可以在查询返回后更新它。
-  setTimeout(() => {
-    void runWorkflow(
-      ctx,
-      { ResultId: resultId, ResultActionId: "auto_run", ContextData: {} },
-      "selection",
-      false,
-      filePaths[0],
-      settings,
-    ).catch((error: unknown) =>
-      api.Log(
-        ctx,
-        "Error",
-        error instanceof Error ? error.stack || error.message : String(error),
-      ),
-    );
-  }, 0);
-  return [];
-}
-
-export const plugin: Plugin = {
-  init: async (ctx: Context, initParams: PluginInitParams) => {
-    api = initParams.API;
-    pluginDirectory = initParams.PluginDirectory;
-    screenshotProvider = createScreenshotProvider(pluginDirectory, api);
-    clipboardImageProvider = createClipboardImageProvider(pluginDirectory);
-    await api.Log(
-      ctx,
-      "Info",
-      `Screenshot OCR initialized from ${pluginDirectory}`,
-    );
-  },
-
-  query: async (ctx: Context, query: Query): Promise<Result[]> => {
-    if (query.Type === "selection") return querySelectedImages(ctx, query);
-    const command = parseCommand(query.Search);
-    if (command.kind === "help") {
-      return [await buildHelpResult(ctx)];
-    }
-    if (command.kind === "unknown") {
-      return [
-        await buildUnknownResult(
-          ctx,
-          command.i18nKey,
-          command.i18nParams,
-          command.fallbackMessage,
+  private menu(query: Query, s: PluginSettings, key: string): Result[] {
+    const { host, workflow } = this;
+    const { say } = host;
+    const order = {
+      capture: "capture",
+      clipboard: "cb",
+      translate: "tr",
+      copy: "copy",
+    };
+    const rows: Result[] = [];
+    const link = (label: string, route: string, help = "") => {
+      rows.push({
+        ...info(
+          label,
+          host.trigger + " " + route + (help ? " · " + help : ""),
+          1000 - rows.length,
         ),
-      ];
+        Actions: [action(host, label, (c) => host.go(c, route), true)],
+      });
+    };
+    const commands = new Set([
+      order[s.defaultCommand],
+      "capture",
+      "copy",
+      "cb",
+      "tr",
+      ...s.presets.map((p) => p.command),
+    ]);
+    for (const name of commands) {
+      const preset = s.presets.find((p) => p.command === name);
+      if (preset?.source === "file") {
+        link(
+          preset.name,
+          name + " ",
+          say("追加图片路径", "Append an image path"),
+        );
+        continue;
+      }
+      const cmd = parseCommand(name, s);
+      if (cmd.kind === "image")
+        rows.push(
+          this.runRow(
+            query,
+            s,
+            cmd,
+            key,
+            1000 - rows.length,
+            host.trigger + " " + name,
+          ),
+        );
     }
-    const settings = await loadSettings(api, ctx);
+    link(say("上一次识别结果", "Last result"), "last");
+    if (workflow.session.failed)
+      link(say("重试失败的识别", "Retry unsuccessful recognition"), "retry");
+    link(say("识别历史", "Recognition history"), "history");
+    link(
+      say("识别图片文件", "Recognize an image file"),
+      "file ",
+      say(
+        "追加路径，也可以直接粘贴或拖入",
+        "Enter a path, paste or drop a file",
+      ),
+    );
+    if (process.platform === "win32")
+      link(
+        say("本地增强模型", "Local OCR models"),
+        "models",
+        modelKeys
+          .filter((key) => hasModels(this.models.root, key))
+          .map((key) => packs[key].name)
+          .join(" / ") || say("按需安装", "Optional download"),
+      );
+    if (s.presetErrors.length)
+      rows.push(
+        info(
+          say("以下预设行无效或重名：", "Invalid or conflicting presets: ") +
+            s.presetErrors.join(", "),
+          say("请检查预设表", "Check the presets table"),
+        ),
+      );
+    return rows;
+  }
+  private async automatic(
+    ctx: Context,
+    query: Query,
+    row: Result,
+    key: string,
+    rev: number,
+  ): Promise<Result[]> {
+    const api = this.host.api;
+    const id = "ocr:" + query.Id;
+    const initial = { ...row, Id: id };
+    // 静默快捷键由 Wox 执行唯一结果的默认动作；不能同时自启动，也不应返回 0 行。
+    if (sessionID(ctx, query).startsWith("core-")) return [initial];
+    const first = initial.Actions?.[0];
     if (
-      query.Type === "input" &&
-      (command.autoRun || settings.autoExecuteCommands)
-    ) {
-      const key = autoRunKey(
-        query,
-        command.source,
-        command.translate,
-        command.filePath,
-      );
-      const resultId = runningAutoRuns.get(key) || `auto-run:${query.Id}`;
-      queueAutoRun(
-        ctx,
-        resultId,
-        key,
-        command.source,
-        command.translate,
-        command.filePath,
-      );
-      return [
-        await buildAutoRunResult(
-          ctx,
-          resultId,
-          command.source,
-          command.translate,
-          command.filePath,
-        ),
-      ];
+      !first ||
+      first.Type === "form" ||
+      this.lastAuto === id ||
+      rev !== this.revision
+    )
+      return [initial];
+    this.lastAuto = id;
+    const execute = () => {
+      if (rev === this.revision)
+        void first.Action(ctx, {
+          ResultId: id,
+          ResultActionId: "ocr-auto",
+          ContextData: {},
+        });
+    };
+    // 先注册真实行，再运行。失败时保留手动入口，不向已经切走的查询推送。
+    if (api.PushResults) {
+      if (!(await api.PushResults(ctx, query, [initial]).catch(() => false)))
+        return [initial];
+      execute();
+      return [];
     }
-    return [
-      await buildImageCommandResult(
-        ctx,
-        command.source,
-        command.translate,
-        command.filePath,
-      ),
-    ];
-  },
+    if (rev === this.revision && key) setImmediate(execute);
+    return [initial];
+  }
+  private async selected(
+    ctx: Context,
+    query: Query,
+    files: string[],
+    s: PluginSettings,
+    key: string,
+    rev: number,
+  ) {
+    const { host } = this;
+    const say = host.say;
+    const build = (paths: string[], score: number): Result => {
+      const batch = paths.length > 1;
+      const title = batch
+        ? say("识别全部图片", "Recognize all images")
+        : basename(paths[0]);
+      const execute = (verb: FinishAction, label: string) =>
+        action(
+          host,
+          label,
+          (c, a) =>
+            this.workflow.start(
+              c,
+              {
+                key: key + ":" + a.ResultId,
+                source: "file",
+                files: paths,
+                action: verb,
+                selection: true,
+                owner: sessionID(c, query),
+                resultId: a.ResultId,
+              },
+              s,
+            ),
+          verb === "view",
+        );
+      return {
+        ...info(
+          title,
+          (batch ? paths.length + " · " : "") +
+            providerDisplayName(s.defaultOcrProvider),
+          score,
+        ),
+        ...(batch ? {} : { Preview: imagePreview(paths[0]) }),
+        Actions: [
+          execute("view", say("识别并查看", "Recognize and view")),
+          execute(
+            "handoff",
+            say("识别并发送到 ", "Recognize and send to ") +
+              s.translateQueryPrefix,
+          ),
+          execute("copy", say("识别并复制", "Recognize and copy")),
+        ],
+      };
+    };
+    const rows = files.map((path, i) => build([path], Math.max(1, 100 - i)));
+    if (files.length > 1) rows.unshift(build(files, 110));
+    else if (
+      query.Selection.FilePaths.length === 1 &&
+      s.autoRecognizeSelection &&
+      isLocalOcrProvider(s)
+    ) {
+      return this.automatic(ctx, query, rows[0], key, rev);
+    }
+    return rows;
+  }
+  async query(ctx: Context, query: Query): Promise<Result[]> {
+    const { host, workflow } = this;
+    const { say } = host;
+    const selection = query.Type === "selection";
+    const files =
+      selection && query.Selection?.Type === "file"
+        ? query.Selection.FilePaths.filter((p) =>
+            supported.has(extname(p).toLowerCase()),
+          )
+        : [];
+    if (selection && !files.length) {
+      this.revision++;
+      workflow.onQuery("unrelated:" + query.Id);
+      return [];
+    }
+    if (!selection && query.TriggerKeyword) host.trigger = query.TriggerKeyword;
+    const search = [query.Command, query.Search]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    const key = selection
+      ? "selection:" + query.Id
+      : "input:" + query.Id + ":" + search;
+    const rev = ++this.revision;
+    workflow.onQuery(key);
+    try {
+      const [s] = await Promise.all([this.settings(ctx), host.language(ctx)]);
+      if (rev !== this.revision) return [];
+      if (selection) return this.selected(ctx, query, files, s, key, rev);
+      if (search.toLowerCase() === "models") return this.modelMenu();
+      if (search === "result clear") return this.results.confirm();
+      const page = /^result page (last|failed|opened) (\d+)\s*([\s\S]*)$/.exec(
+        search,
+      );
+      if (page)
+        return this.results.view(
+          page[1] as "last" | "failed" | "opened",
+          s,
+          page[3],
+          Number(page[2]),
+        );
+      const route = /^(result|retry)(?:\s+([\s\S]*))?$/i.exec(search);
+      if (route)
+        return this.results.view(
+          route[1].toLowerCase() === "retry" ? "failed" : "opened",
+          s,
+          route[2],
+        );
+      const cmd = parseCommand(search, s);
+      if (cmd.kind === "last") return this.results.view("last", s, cmd.filter);
+      if (cmd.kind === "history")
+        return await this.results.history(s, cmd.filter);
+      if (cmd.kind === "image") {
+        const row = this.runRow(query, s, cmd, key);
+        if (
+          cmd.autoRun ||
+          (s.autoExecuteCommands && (!cmd.filePath || existsSync(cmd.filePath)))
+        ) {
+          return await this.automatic(ctx, query, row, key, rev);
+        }
+        return [row];
+      }
+      if (cmd.kind === "unknown") {
+        if (cmd.reason === "path")
+          return [
+            info(
+              say(
+                "请输入完整图片路径，或直接粘贴、拖入图片",
+                "Enter a complete image path, paste or drop the image",
+              ),
+              'ocr file "C:\\images\\sample.png"',
+            ),
+          ];
+        const matches = this.menu(query, s, key).filter((row) =>
+          row.SubTitle?.toLowerCase().startsWith(
+            (host.trigger + " " + search).toLowerCase(),
+          ),
+        );
+        return matches.length
+          ? matches
+          : [
+              info(
+                say(
+                  "未找到命令，输入 ocr 查看操作",
+                  "Unknown command. Enter ocr to list actions.",
+                ),
+                "ocr capture · ocr copy · ocr tr · ocr last",
+              ),
+            ];
+      }
+      return this.menu(query, s, key);
+    } catch (error) {
+      return [info(host.message(errorKey(error)), "ocr last")];
+    }
+  }
+}
+
+const instance = new ScreenshotOCR();
+export const plugin: Plugin = {
+  init: (ctx, params) => instance.init(ctx, params),
+  query: (ctx, query) => instance.query(ctx, query),
 };

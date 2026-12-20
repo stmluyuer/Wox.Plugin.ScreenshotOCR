@@ -4,6 +4,9 @@
   [switch]$SkipConfirm
 )
 
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
 Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing @"
 using System;
 using System.Drawing;
@@ -18,7 +21,7 @@ public static class WoxScreenshotNative {
   public static extern bool SetProcessDPIAware();
 
   [DllImport("user32.dll")]
-  public static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+  public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr dpiContext);
 }
 
 public sealed class WoxSnipOverlayForm : Form {
@@ -26,21 +29,15 @@ public sealed class WoxSnipOverlayForm : Form {
   private readonly string outputPath;
   private readonly bool skipConfirm;
   private bool dragging;
-  private Point startPoint;
-  private Point currentPoint;
+  private Point startPoint, endPoint;
   private Rectangle selection;
-  private Rectangle previousSelection;
-
-  // toolbar button rectangles (set after each repaint)
-  private Rectangle btnConfirmRect;
-  private Rectangle btnCopyRect;
-  private Rectangle btnSaveRect;
-  private int hoveredButton; // 0=none, 1=confirm, 2=copy, 3=save
+  private Rectangle confirmButton;
+  private Rectangle cancelButton;
+  private int hoveredButton;
+  private readonly bool chinese = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
 
   public bool Completed { get; private set; }
-  public bool Cancelled { get; private set; }
-  public bool Copied { get; private set; }
-  public string SavedPath { get; private set; }
+  public bool Failed { get; private set; }
 
   protected override CreateParams CreateParams {
     get {
@@ -115,13 +112,14 @@ public sealed class WoxSnipOverlayForm : Form {
         }
       }
 
-      // toolbar
-      DrawToolbar(g);
+      // 松手确认仅在显式开启确认时出现，避免在截图中显示无关操作。
+      if (!dragging && !skipConfirm && EnsureMinSelection()) DrawToolbar(g);
     }
   }
 
   private void DrawToolbar(Graphics g) {
-    int btnW = 90, btnH = 34, padding = 7;
+    double scale = g.DpiX / 96.0;
+    int btnW = (int)(90 * scale), btnH = (int)(34 * scale), padding = (int)(7 * scale);
     Rectangle barRect = GetToolbarRect(btnW, btnH, padding);
     using (GraphicsPath barPath = RoundedRect(barRect, 6))
     using (SolidBrush barBrush = new SolidBrush(Color.FromArgb(235, 30, 30, 32))) {
@@ -130,39 +128,23 @@ public sealed class WoxSnipOverlayForm : Form {
       g.SmoothingMode = SmoothingMode.None;
     }
 
-    btnConfirmRect = new Rectangle(barRect.X + padding, barRect.Y + padding, btnW, btnH);
-    btnCopyRect    = new Rectangle(barRect.X + padding * 2 + btnW, barRect.Y + padding, btnW, btnH);
-    btnSaveRect    = new Rectangle(barRect.X + padding * 3 + btnW * 2, barRect.Y + padding, btnW, btnH);
-
-    DrawButton(g, btnConfirmRect, "确认", hoveredButton == 1);
-    DrawButton(g, btnCopyRect,    "复制", hoveredButton == 2);
-    DrawButton(g, btnSaveRect,    "保存", hoveredButton == 3);
+    confirmButton = new Rectangle(barRect.X + padding, barRect.Y + padding, btnW, btnH);
+    cancelButton = new Rectangle(confirmButton.Right + padding, confirmButton.Top, btnW, btnH);
+    DrawButton(g, confirmButton, chinese ? "确认" : "Confirm", hoveredButton == 1);
+    DrawButton(g, cancelButton, chinese ? "取消" : "Cancel", hoveredButton == 2);
   }
 
   private Rectangle GetToolbarRect(int btnW, int btnH, int padding) {
-    int gap = 8;
-    int totalW = btnW * 3 + padding * 4;
+    // 虚拟桌面可能包含不存在的显示区。按框选终点所在屏幕约束工具栏，而非按整张桌面约束。
+    var monitor = RectangleToClient(Screen.FromPoint(PointToScreen(endPoint)).Bounds);
+    int totalW = btnW * 2 + padding * 3;
     int totalH = btnH + padding * 2;
-    int maxX = Math.Max(0, ClientSize.Width - totalW);
-    int maxY = Math.Max(0, ClientSize.Height - totalH);
-
-    int anchoredX = Clamp(selection.Right - totalW, 0, maxX);
-    if (selection.Bottom + gap + totalH <= ClientSize.Height) {
-      return new Rectangle(anchoredX, selection.Bottom + gap, totalW, totalH);
-    }
-    if (selection.Top - gap - totalH >= 0) {
-      return new Rectangle(anchoredX, selection.Top - gap - totalH, totalW, totalH);
-    }
-
-    int alignedY = Clamp(selection.Bottom - totalH, 0, maxY);
-    if (selection.Right + gap + totalW <= ClientSize.Width) {
-      return new Rectangle(selection.Right + gap, alignedY, totalW, totalH);
-    }
-    if (selection.Left - gap - totalW >= 0) {
-      return new Rectangle(selection.Left - gap - totalW, alignedY, totalW, totalH);
-    }
-
-    return new Rectangle(anchoredX, Clamp(selection.Bottom + gap, 0, maxY), totalW, totalH);
+    int left = Clamp(selection.Right - totalW, monitor.Left, monitor.Right - totalW);
+    int below = selection.Bottom + padding;
+    int above = selection.Top - padding - totalH;
+    int top = below + totalH <= monitor.Bottom ? below :
+      above >= monitor.Top ? above : monitor.Bottom - padding - totalH;
+    return new Rectangle(left, Clamp(top, monitor.Top, monitor.Bottom - totalH), totalW, totalH);
   }
 
   private static int Clamp(int value, int min, int max) {
@@ -185,7 +167,7 @@ public sealed class WoxSnipOverlayForm : Form {
       g.DrawPath(pen, path);
     }
 
-    using (Font font = new Font("Microsoft YaHei", 11, FontStyle.Regular))
+    using (Font font = new Font(chinese ? "Microsoft YaHei UI" : "Segoe UI", 11, FontStyle.Regular))
     using (SolidBrush textBrush = new SolidBrush(fg))
     using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
       g.DrawString(text, font, textBrush, rect, sf);
@@ -206,68 +188,48 @@ public sealed class WoxSnipOverlayForm : Form {
   }
 
   protected override void OnMouseDown(MouseEventArgs e) {
-    if (e.Button == MouseButtons.Right) {
-      Cancelled = true;
-      Close();
+    if (e.Button == MouseButtons.Right) { Close(); return; }
+    if (e.Button != MouseButtons.Left) return;
+    if (confirmButton.Contains(e.Location) || (e.Clicks > 1 && selection.Contains(e.Location))) {
+      CompleteCapture();
       return;
     }
-    if (e.Button != MouseButtons.Left) return;
-
-    // check button clicks first
-    if (hoveredButton == 1) { CompleteCapture(); return; }
-    if (hoveredButton == 2) { CopyToClipboard(); return; }
-    if (hoveredButton == 3) { SaveToFile(); return; }
-
-    // start new selection
+    if (cancelButton.Contains(e.Location)) { Close(); return; }
     dragging = true;
     startPoint = e.Location;
-    currentPoint = e.Location;
-    selection = Rectangle.Empty;
+    hoveredButton = 0;
+    selection = confirmButton = cancelButton = Rectangle.Empty;
+    Invalidate();
+  }
+
+  private void UpdateSelection(Point point) {
+    endPoint = point;
+    selection = Rectangle.Intersect(ClientRectangle, Rectangle.FromLTRB(
+      Math.Min(startPoint.X, point.X), Math.Min(startPoint.Y, point.Y),
+      Math.Max(startPoint.X, point.X), Math.Max(startPoint.Y, point.Y)));
     Invalidate();
   }
 
   protected override void OnMouseMove(MouseEventArgs e) {
-    if (dragging) {
-      currentPoint = e.Location;
-      SetSelection(RectangleFromPoints(startPoint, currentPoint));
-      return;
+    if (dragging) { UpdateSelection(e.Location); return; }
+    int button = confirmButton.Contains(e.Location) ? 1 : cancelButton.Contains(e.Location) ? 2 : 0;
+    if (hoveredButton != button) {
+      hoveredButton = button;
+      Cursor = button > 0 ? Cursors.Hand : Cursors.Cross;
+      Invalidate();
     }
-
-    // track hover on buttons
-    int prev = hoveredButton;
-    hoveredButton = 0;
-    if (selection.Width > 0 && selection.Height > 0) {
-      if (btnConfirmRect.Contains(e.Location)) hoveredButton = 1;
-      else if (btnCopyRect.Contains(e.Location)) hoveredButton = 2;
-      else if (btnSaveRect.Contains(e.Location)) hoveredButton = 3;
-    }
-    if (hoveredButton != prev) InvalidateToolbar();
-    Cursor = hoveredButton > 0 ? Cursors.Hand : Cursors.Cross;
   }
 
   protected override void OnMouseUp(MouseEventArgs e) {
-    if (e.Button != MouseButtons.Left) return;
+    if (!dragging || e.Button != MouseButtons.Left) return;
     dragging = false;
-    currentPoint = e.Location;
-    SetSelection(RectangleFromPoints(startPoint, currentPoint));
-    if (skipConfirm && EnsureMinSelection()) {
-      CompleteCapture();
-    }
-  }
-
-  protected override void OnMouseDoubleClick(MouseEventArgs e) {
-    CompleteCapture();
+    UpdateSelection(e.Location);
+    if (skipConfirm) CompleteCapture();
   }
 
   protected override void OnKeyDown(KeyEventArgs e) {
-    if (e.KeyCode == Keys.Escape) {
-      Cancelled = true;
-      Close();
-      return;
-    }
-    if (e.KeyCode == Keys.Enter) {
-      CompleteCapture();
-    }
+    if (e.KeyCode == Keys.Escape) Close();
+    if (e.KeyCode == Keys.Enter) CompleteCapture();
   }
 
   private bool EnsureMinSelection() {
@@ -276,144 +238,59 @@ public sealed class WoxSnipOverlayForm : Form {
 
   private void CompleteCapture() {
     if (!EnsureMinSelection()) return;
-    string path = SaveCroppedImage(outputPath);
-    if (path == null) return;
-    Completed = true;
-    Close();
-  }
-
-  private void CopyToClipboard() {
-    if (!EnsureMinSelection()) return;
-    string path = SaveCroppedImage(outputPath);
-    if (path == null) return;
     try {
-      using (Bitmap img = new Bitmap(path)) {
-        Clipboard.SetImage(img);
+      // 仅生成任务临时图。是否复制识别出的文字由 OCR 成功后的交付动作决定。
+      using (Bitmap crop = desktopBitmap.Clone(selection, PixelFormat.Format32bppArgb))
+      using (FileStream output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write)) {
+        crop.Save(output, ImageFormat.Png);
       }
-    } catch { }
-    Copied = true;
-    Completed = true;
-    Close();
-  }
-
-  private void SaveToFile() {
-    if (!EnsureMinSelection()) return;
-    using (SaveFileDialog dlg = new SaveFileDialog()) {
-      dlg.Filter = "PNG Image|*.png|JPEG Image|*.jpg|Bitmap|*.bmp";
-      dlg.DefaultExt = "png";
-      dlg.FileName = "screenshot-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png";
-      dlg.Title = "保存截图";
-      if (dlg.ShowDialog() != DialogResult.OK) return;
-      string path = SaveCroppedImage(dlg.FileName);
-      if (path != null) {
-        SavedPath = path;
-      }
-    }
-    Completed = true;
-    Close();
-  }
-
-  private string SaveCroppedImage(string path) {
-    try {
-      Directory.CreateDirectory(Path.GetDirectoryName(path));
-      using (Bitmap crop = new Bitmap(selection.Width, selection.Height))
-      using (Graphics cropGraphics = Graphics.FromImage(crop)) {
-        cropGraphics.DrawImage(
-          desktopBitmap,
-          new Rectangle(0, 0, selection.Width, selection.Height),
-          selection,
-          GraphicsUnit.Pixel
-        );
-        crop.Save(path, ImageFormat.Png);
-      }
-      return path;
+      Completed = true;
     } catch {
-      return null;
+      Failed = true;
     }
-  }
-
-  private void InvalidateToolbar() {
-    if (selection.Width <= 0) return;
-    int btnW = 90, btnH = 34, padding = 7;
-    Invalidate(GetToolbarRect(btnW, btnH, padding), false);
-  }
-
-  private static Rectangle RectangleFromPoints(Point a, Point b) {
-    int x = Math.Min(a.X, b.X);
-    int y = Math.Min(a.Y, b.Y);
-    int w = Math.Abs(a.X - b.X);
-    int h = Math.Abs(a.Y - b.Y);
-    return new Rectangle(x, y, w, h);
-  }
-
-  private void SetSelection(Rectangle nextSelection) {
-    previousSelection = selection;
-    selection = nextSelection;
-    Invalidate();
-  }
-
-  private Rectangle RepaintRectangle(Rectangle a, Rectangle b) {
-    Rectangle union;
-    if (a.IsEmpty) union = b;
-    else if (b.IsEmpty) union = a;
-    else union = Rectangle.Union(a, b);
-
-    int left = Math.Max(0, union.Left - 6);
-    int top = Math.Max(0, union.Top - 50);
-    int right = Math.Min(ClientSize.Width, union.Right + 6);
-    int bottom = Math.Min(ClientSize.Height, union.Bottom + 56);
-    return new Rectangle(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
-  }
-
-  protected override void Dispose(bool disposing) {
-    if (disposing) {
-      desktopBitmap.Dispose();
-    }
-    base.Dispose(disposing);
+    Close();
   }
 }
 "@
 
 try {
-  [WoxScreenshotNative]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null
-} catch {
+  # PowerShell 进程可能已有默认 DPI 模式，优先只调整当前 STA 线程。
   try {
-    [WoxScreenshotNative]::SetProcessDPIAware() | Out-Null
+    if ([WoxScreenshotNative]::SetThreadDpiAwarenessContext([IntPtr](-4)) -eq [IntPtr]::Zero) {
+      [WoxScreenshotNative]::SetProcessDPIAware() | Out-Null
+    }
   } catch {
+    [WoxScreenshotNative]::SetProcessDPIAware() | Out-Null
   }
+
+  [System.Windows.Forms.Application]::EnableVisualStyles()
+  $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $desktop = [System.Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+  try {
+    $graphics = [System.Drawing.Graphics]::FromImage($desktop)
+    try {
+      $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+    } finally {
+      $graphics.Dispose()
+    }
+
+    $form = [WoxSnipOverlayForm]::new($bounds, $desktop, $OutputPath, $SkipConfirm.IsPresent)
+    try {
+      [System.Windows.Forms.Application]::Run($form)
+      if ($form.Failed) {
+        @{ status = "error" } | ConvertTo-Json -Compress
+      } elseif ($form.Completed) {
+        @{ status = "ok"; path = $OutputPath } | ConvertTo-Json -Compress
+      } else {
+        @{ status = "cancelled" } | ConvertTo-Json -Compress
+      }
+    } finally {
+      $form.Dispose()
+    }
+  } finally {
+    $desktop.Dispose()
+  }
+} catch {
+  @{ status = "error" } | ConvertTo-Json -Compress
+  exit 1
 }
-
-[System.Windows.Forms.Application]::EnableVisualStyles()
-
-$screenBounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
-$directory = [System.IO.Path]::GetDirectoryName($OutputPath)
-if (-not [System.IO.Directory]::Exists($directory)) {
-  [System.IO.Directory]::CreateDirectory($directory) | Out-Null
-}
-
-$desktopBitmap = New-Object System.Drawing.Bitmap $screenBounds.Width, $screenBounds.Height
-$graphics = [System.Drawing.Graphics]::FromImage($desktopBitmap)
-$graphics.CopyFromScreen($screenBounds.Left, $screenBounds.Top, 0, 0, $screenBounds.Size)
-$graphics.Dispose()
-
-$form = [WoxSnipOverlayForm]::new($screenBounds, $desktopBitmap, $OutputPath, $SkipConfirm)
-[System.Windows.Forms.Application]::Run($form)
-
-if ($form.Completed) {
-  $result = @{ status = "ok"; path = $OutputPath }
-  if ($form.Copied) { $result["copied"] = $true }
-  if ($form.SavedPath) { $result["path"] = $form.SavedPath }
-  $form.Dispose()
-  $result | ConvertTo-Json -Compress
-  exit 0
-}
-
-$form.Dispose()
-
-if ($form.Cancelled) {
-  @{ status = "cancelled" } | ConvertTo-Json -Compress
-  exit 2
-}
-
-@{ status = "cancelled" } | ConvertTo-Json -Compress
-exit 2

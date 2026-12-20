@@ -1,137 +1,218 @@
-import { buildTranslateQuery, parseCommand } from "../commands";
+import {
+  buildTranslateQuery,
+  buildTranslateHandoff,
+  parseCommand,
+} from "../commands";
+import { DEFAULT_SETTINGS, parsePresets } from "../settings";
 
-describe("parseCommand", () => {
-  test("parses capture command", () => {
-    expect(parseCommand("capture")).toEqual({
+const linked = { ...DEFAULT_SETTINGS, autoTranslateAfterOcr: true };
+const game = {
+  name: "Game",
+  command: "game",
+  source: "capture",
+  engine: "windows_app_sdk",
+  imageMode: "game",
+  format: "text",
+  textMode: "smart",
+  action: "handoff",
+  skipConfirm: true,
+};
+const code = {
+  name: "Code",
+  command: "code",
+  source: "capture",
+  imageMode: "code",
+  textMode: "code",
+  action: "copy",
+  skipConfirm: false,
+};
+const doc = {
+  name: "Document",
+  command: "文档",
+  source: "clipboard",
+  engine: "llm",
+  format: "markdown",
+  action: "view",
+};
+const file = { name: "Page", command: "page", source: "file", action: "view" };
+const shortcuts = {
+  ...linked,
+  ...parsePresets(JSON.stringify([game, code, doc, file])),
+};
+
+describe("command routing", () => {
+  test.each(["", "help"])("%s shows actions", (search) => {
+    expect(parseCommand(search)).toEqual({ kind: "help" });
+  });
+
+  test.each(["cap", "capture"])("%s always opens OCR results", (search) => {
+    expect(parseCommand(search, linked)).toEqual({
       kind: "image",
       source: "capture",
-      translate: false,
+      action: "view",
       autoRun: false,
     });
-    expect(parseCommand("cap")).toEqual({
+  });
+
+  test.each(["tr", "translate", "TR", "cap tr"])(
+    "%s captures for handoff",
+    (search) => {
+      expect(parseCommand(search)).toMatchObject({
+        source: "capture",
+        action: "handoff",
+      });
+    },
+  );
+
+  test.each(["cb", "clipboard"])(
+    "%s accepts either order, and explicit intent wins",
+    (word) => {
+      expect(parseCommand(word)).toMatchObject({
+        source: "clipboard",
+        action: "view",
+      });
+      expect(parseCommand(word, linked)).toMatchObject({
+        source: "clipboard",
+        action: "handoff",
+      });
+      for (const suffix of ["tr", "translate"]) {
+        for (const query of [word + " " + suffix, suffix + " " + word]) {
+          expect(parseCommand(query)).toMatchObject({
+            source: "clipboard",
+            action: "handoff",
+          });
+        }
+      }
+      expect(parseCommand(word + " copy", linked)).toMatchObject({
+        source: "clipboard",
+        action: "copy",
+      });
+      expect(parseCommand("view " + word, linked)).toMatchObject({
+        source: "clipboard",
+        action: "view",
+      });
+    },
+  );
+
+  test.each(["copy", "copy --run", "copy --go", "copy !"])(
+    "%s never inherits handoff",
+    (search) => {
+      expect(parseCommand(search, linked)).toEqual({
+        kind: "image",
+        source: "capture",
+        action: "copy",
+        autoRun: search !== "copy",
+      });
+    },
+  );
+
+  test.each(["f", "file"])(
+    "%s preserves spaces, quotes, case and flags inside paths",
+    (prefix) => {
+      const path = "C:\\Temp\\图  片\\Shot ! --go.png";
+      for (const suffix of ["tr", "translate"]) {
+        expect(
+          parseCommand(prefix + ' "' + path + '" ' + suffix + " --go"),
+        ).toEqual({
+          kind: "image",
+          source: "file",
+          action: "handoff",
+          autoRun: true,
+          filePath: path,
+        });
+      }
+      expect(parseCommand(prefix + " " + path)).toMatchObject({
+        filePath: path,
+        action: "view",
+        autoRun: false,
+      });
+      expect(
+        parseCommand(prefix + " '/tmp/hello !' view", linked),
+      ).toMatchObject({
+        filePath: "/tmp/hello !",
+        action: "view",
+        autoRun: false,
+      });
+      expect(parseCommand(prefix + " /tmp/image.png", linked)).toMatchObject({
+        filePath: "/tmp/image.png",
+        action: "handoff",
+      });
+      expect(parseCommand(prefix + ' "incomplete')).toEqual({
+        kind: "unknown",
+        reason: "path",
+      });
+      expect(parseCommand(prefix + ' ""')).toEqual({
+        kind: "unknown",
+        reason: "path",
+      });
+    },
+  );
+
+  test("configured presets resolve across inputs without overriding explicit commands", () => {
+    expect(parseCommand("GAME --run", shortcuts)).toEqual({
       kind: "image",
       source: "capture",
-      translate: false,
-      autoRun: false,
-    });
-  });
-
-  test("parses capture translate command", () => {
-    expect(parseCommand("translate")).toEqual({
-      kind: "image",
-      source: "capture",
-      translate: true,
-      autoRun: false,
-    });
-    expect(parseCommand("tr")).toEqual({
-      kind: "image",
-      source: "capture",
-      translate: true,
-      autoRun: false,
-    });
-  });
-
-  test("parses clipboard commands", () => {
-    expect(parseCommand("clipboard")).toEqual({
-      kind: "image",
-      source: "clipboard",
-      translate: false,
-      autoRun: false,
-    });
-    expect(parseCommand("cb")).toEqual({
-      kind: "image",
-      source: "clipboard",
-      translate: false,
-      autoRun: false,
-    });
-  });
-
-  test("parses clipboard translate command combinations", () => {
-    const expected = {
-      kind: "image",
-      source: "clipboard",
-      translate: true,
-      autoRun: false,
-    };
-
-    expect(parseCommand("clipboard translate")).toEqual(expected);
-    expect(parseCommand("translate clipboard")).toEqual(expected);
-    expect(parseCommand("clipboard tr")).toEqual(expected);
-    expect(parseCommand("tr clipboard")).toEqual(expected);
-    expect(parseCommand("cb translate")).toEqual(expected);
-    expect(parseCommand("translate cb")).toEqual(expected);
-    expect(parseCommand("cb tr")).toEqual(expected);
-    expect(parseCommand("tr cb")).toEqual(expected);
-  });
-
-  test("parses file command", () => {
-    expect(parseCommand('file "C:\\Temp\\shot.png"')).toEqual({
-      kind: "image",
-      source: "file",
-      translate: false,
-      autoRun: false,
-      filePath: "C:\\Temp\\shot.png",
-    });
-    expect(parseCommand('f "C:\\Temp\\shot.png"')).toEqual({
-      kind: "image",
-      source: "file",
-      translate: false,
-      autoRun: false,
-      filePath: "C:\\Temp\\shot.png",
-    });
-  });
-
-  test("parses file with translate command variants", () => {
-    const expected = {
-      kind: "image",
-      source: "file",
-      translate: true,
-      autoRun: false,
-      filePath: "C:\\Temp\\shot.png",
-    };
-
-    expect(parseCommand('file "C:\\Temp\\shot.png" translate')).toEqual(
-      expected,
-    );
-    expect(parseCommand('file "C:\\Temp\\shot.png" tr')).toEqual(expected);
-    expect(parseCommand('f "C:\\Temp\\shot.png" translate')).toEqual(expected);
-    expect(parseCommand('f "C:\\Temp\\shot.png" tr')).toEqual(expected);
-  });
-
-  test("handles file path without quotes", () => {
-    const r1 = parseCommand("file /tmp/img.png tr");
-    expect(r1.kind).toBe("image");
-    if (r1.kind === "image") expect(r1.filePath).toBe("/tmp/img.png");
-
-    const r2 = parseCommand("f /tmp/img.png");
-    expect(r2.kind).toBe("image");
-    if (r2.kind === "image") expect(r2.filePath).toBe("/tmp/img.png");
-  });
-
-  test("parses one-time auto-run flag", () => {
-    expect(parseCommand("tr --run")).toEqual({
-      kind: "image",
-      source: "capture",
-      translate: true,
+      action: "handoff",
+      preset: game,
       autoRun: true,
     });
-    expect(parseCommand("cb tr !")).toEqual({
-      kind: "image",
-      source: "clipboard",
-      translate: true,
-      autoRun: true,
+    expect(parseCommand("game copy", shortcuts)).toMatchObject({
+      action: "copy",
+      preset: game,
     });
-    expect(parseCommand('f "C:\\Temp\\shot.png" tr --go')).toEqual({
-      kind: "image",
+    expect(parseCommand("game view", shortcuts)).toMatchObject({
+      action: "view",
+      preset: game,
+    });
+    expect(parseCommand("code", shortcuts)).toMatchObject({
+      action: "copy",
+      preset: code,
+    });
+    expect(parseCommand("文档", shortcuts)).toMatchObject({
+      action: "view",
+      source: "clipboard",
+      preset: doc,
+    });
+    expect(parseCommand("page", shortcuts)).toEqual({
+      kind: "unknown",
+      reason: "path",
+    });
+    expect(
+      parseCommand("page 'D:\\my images\\A.png' tr !", shortcuts),
+    ).toMatchObject({
+      action: "handoff",
       source: "file",
-      translate: true,
+      filePath: "D:\\my images\\A.png",
       autoRun: true,
-      filePath: "C:\\Temp\\shot.png",
+      preset: file,
+    });
+    expect(parseCommand("code missing", shortcuts)).toEqual({
+      kind: "unknown",
+      reason: "preset",
+    });
+    expect(parseCommand("not-bound --run", shortcuts)).toEqual({
+      kind: "unknown",
+      reason: "unknown",
     });
   });
 
-  test("builds translate query", () => {
-    expect(buildTranslateQuery("tr", " hello ")).toBe("tr hello");
+  test("filters are not commands", () => {
+    expect(parseCommand("last 错误 !")).toEqual({
+      kind: "last",
+      filter: "错误 !",
+    });
+    expect(parseCommand("history --run")).toEqual({
+      kind: "history",
+      filter: "--run",
+    });
+    expect(parseCommand("history")).toEqual({ kind: "history", filter: "" });
+  });
+
+  test("full text is present even if the receiving host drops ContextData", () => {
+    const text = '  a\r\n\t"B" \\ $& ! --run 📸\n' + "多行".repeat(8000) + "\n";
+    const handoff = buildTranslateHandoff("  tr -ja  ", text);
+    expect(handoff.QueryText).toBe("tr -ja " + text);
+    expect(handoff).not.toHaveProperty("ContextData");
     expect(buildTranslateQuery("", "hello")).toBe("tr hello");
   });
 });

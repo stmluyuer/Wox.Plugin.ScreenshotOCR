@@ -10,7 +10,7 @@
   },
   "scripts": {
     "lint": "eslint src",
-    "format": "prettier --write \"src/**/*\" \"**/*.json\" README.md README.en.md",
+    "format": "prettier --write \"src/**/*.ts\" plugin.json package.json README.md README.en.md",
     "build": "node scripts/build.mjs",
     "package": "node scripts/package.mjs",
     "deploy": "node scripts/deploy.mjs",
@@ -30,9 +30,12 @@
     "prettier": "3.3.2",
     "ts-jest": "^29.1.5",
     "typescript": "^5.8.3",
-    "typescript-eslint": "^8.45.0"
+    "typescript-eslint": "^8.45.0",
+    "@types/pngjs": "6.0.5"
   },
   "dependencies": {
-    "@wox-launcher/wox-plugin": "^0.0.126"
+    "@wox-launcher/wox-plugin": "^0.0.126",
+    "pngjs": "7.0.0",
+    "jpeg-js": "0.4.4"
   }
 }

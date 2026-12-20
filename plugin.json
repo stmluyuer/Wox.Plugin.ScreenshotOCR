@@ -5,7 +5,7 @@
   "Description": "i18n:plugin_description",
   "Author": "stmluyuer",
   "Version": "1.0.0",
-  "MinWoxVersion": "2.0.0",
+  "MinWoxVersion": "2.5.1",
   "Runtime": "nodejs",
   "Website": "https://github.com/stmluyuer/Wox.Plugin.ScreenshotOCR",
   "Entry": "index.js",
@@ -14,551 +14,409 @@
   "I18n": {
     "en_US": {
       "plugin_name": "Screenshot OCR",
-      "plugin_description": "Beta: capture or read images and recognize text with OCR. It can work independently for OCR, and works even better with LuxTranslate for screenshot translation.",
-      "settings_group_basic": "Basic behavior",
-      "settings_default_command": "Default behavior on Enter",
-      "settings_default_command_tip": "Action when pressing Enter on ocr help. ocr tr: capture and translate. ocr capture: capture and OCR only. ocr clipboard: read clipboard and OCR.",
-      "settings_option_translate": "ocr tr — Capture, OCR, and translate",
-      "settings_option_capture": "ocr capture — Capture and OCR only",
-      "settings_option_clipboard": "ocr clipboard — Read clipboard and OCR",
-      "settings_group_providers": "OCR providers",
-      "settings_default_provider": "Default OCR provider",
-      "settings_group_free_ocr": "No-configuration OCR",
-      "settings_group_llm_ocr": "Large model OCR",
-      "settings_group_advanced": "Advanced",
-      "settings_ocr_service_type": "OCR service type",
-      "settings_ocr_service_type_tip": "Use no-configuration local OCR on Windows, or route OCR requests through the configured vision model. macOS/Linux use Large model OCR.",
-      "settings_option_free_ocr": "No-configuration OCR",
-      "settings_option_llm_ocr": "Large model OCR",
-      "settings_free_ocr_provider": "No-configuration OCR provider",
-      "settings_free_ocr_provider_tip": "Windows-only providers that work without API keys. Snipping Tool and WeChat/QQ can optionally use a local bridge command, otherwise they fall back to the bundled Windows OCR helper.",
-      "settings_timeout": "Request timeout",
-      "settings_translate_prefix": "Translate query prefix",
-      "settings_auto_translate": "Auto translate after OCR",
-      "settings_auto_execute": "Auto execute exact commands",
-      "settings_auto_execute_tip": "Run a recognized OCR command as soon as it is typed, without pressing Enter. You can also append --run to a command for one-time auto execution.",
-      "settings_auto_recognize_selected_image": "Automatically recognize a single pasted or dropped image",
-      "settings_auto_recognize_selected_image_tip": "Starts recognition when you paste or drop one image into Wox and the selected OCR provider uses the built-in Windows helper.",
-      "settings_skip_confirm": "Skip confirm after selection",
-      "settings_provider_table": "Large model OCR settings",
-      "settings_provider_table_tip": "Configure OpenAI-compatible vision model OCR. Keep one row for the model you want to use.",
-      "table_name": "Name",
-      "table_provider": "Provider",
-      "table_api_key": "API key",
-      "table_base_url": "Base URL",
-      "table_model": "Model",
-      "provider_windows_app_sdk": "Windows App SDK local OCR",
-      "provider_snipping_tool": "Snipping Tool OCR (Windows 10/11)",
-      "provider_wechat_qq": "WeChat/QQ OCR (requires WeChat or QQ)",
-      "provider_baidu": "Baidu OCR",
-      "provider_youdao": "Youdao OCR",
-      "provider_volcano": "Volcano OCR",
-      "provider_bing": "Bing/Azure Vision",
-      "provider_google_vision": "Google Cloud Vision",
+      "plugin_description": "Extract, format and copy text from screenshots, pasted images and files, or pass it to another plugin.",
+      "provider_windows_app_sdk": "Windows OCR",
+      "provider_snipping_tool": "Snipping Tool bridge / Windows OCR",
+      "provider_wechat_qq": "WeChat / QQ bridge or Windows OCR",
       "provider_llm": "OpenAI-compatible vision model",
-      "provider_llm_with_model": "Vision LLM ({model})",
-      "provider_offline": "Offline OCR (reserved)",
-      "help_title": "Screenshot OCR",
-      "help_subtitle": "Use ocr capture|cap, ocr clipboard|cb, ocr file|f <path>, or ocr translate|tr",
-      "help_preview_command": "Command",
-      "help_preview_description": "Description",
-      "help_preview_capture": "Capture a region and recognize text",
-      "help_preview_clipboard": "Recognize the image currently in the clipboard",
-      "help_preview_file": "Recognize an existing image file",
-      "help_preview_translate": "Capture, recognize, and send text to Translate",
-      "help_preview_clipboard_translate": "Recognize clipboard image and send text to Translate",
-      "help_preview_auto_run": "Execute immediately without pressing Enter",
-      "unknown_help_subtitle": "Type ocr for help.",
-      "action_capture": "Capture region and OCR",
-      "action_clipboard": "Read clipboard image and OCR",
-      "action_file": "Recognize image file",
-      "action_translate_capture": "Capture, OCR, and translate",
-      "action_translate_clipboard": "Read clipboard image, OCR, and translate",
+      "provider_offline": "Tesseract (offline)",
+      "action_capture": "Capture and view",
+      "action_clipboard": "Read clipboard image",
+      "action_translate_capture": "Capture and pass to target plugin",
       "action_copy_text": "Copy recognized text",
-      "action_translate_text": "Translate recognized text",
-      "action_recognize_selected_image": "Recognize image",
-      "action_translate_selected_image": "Recognize and translate",
-      "action_recognize_selected_images": "Recognize all images",
-      "action_translate_selected_images": "Recognize and translate all images",
-      "result_ready": "Ready",
-      "result_auto_running": "Executing automatically...",
-      "result_processing": "Recognizing text...",
-      "result_capture_processing": "Select a region to recognize",
-      "result_clipboard_processing": "Reading clipboard image...",
-      "result_no_clipboard_image": "Clipboard has no image",
-      "result_cancelled": "Capture cancelled",
-      "result_failed": "OCR failed",
-      "result_empty": "No text recognized",
-      "result_selected_images_count": "{count} images",
-      "result_batch_processing": "Recognizing image {current} of {total}...",
-      "result_batch_summary": "{success} recognized, {failed} failed",
-      "result_batch_no_text": "No text recognized in any image",
-      "preview_source_image": "Source image",
-      "preview_provider": "Provider",
-      "preview_text": "Recognized text",
-      "llm_system_prompt": "You are an OCR engine. Extract all readable text from the image. Return only the text, preserving line breaks when useful.",
-      "llm_user_prompt": "OCR this image file: {filename}",
-      "error_image_file_path_empty": "Image file path is empty.",
-      "error_unknown_command": "Unknown OCR command: {command}",
-      "error_image_file_missing": "Image file does not exist: {path}",
-      "error_capture_platform_unsupported": "Screenshot capture is unavailable on this platform.",
-      "error_clipboard_platform_unsupported": "Clipboard image reading is implemented for Windows first. macOS/Linux adapters are reserved.",
-      "error_windows_capture_failed": "Windows screenshot capture failed. {message}",
-      "error_wox_screenshot_failed": "Wox screenshot failed. {message}",
-      "error_clipboard_read_failed": "Failed to read image from clipboard. {message}",
-      "error_provider_request_failed": "{provider} request failed with {status}: {body}",
-      "error_provider_invalid_json": "{provider} returned invalid JSON: {message}",
-      "error_provider_failed": "{provider} failed. {message}",
-      "error_command_failed": "{provider} failed: {message}",
-      "error_plugin_directory_required": "Plugin directory is required for Windows local OCR.",
-      "error_windows_ocr_helper_missing": "Windows local OCR helper was not found: {path}",
-      "error_windows_app_sdk_requires_windows": "Windows App SDK local OCR requires Windows 10 or Windows 11.",
-      "error_snipping_tool_requires_windows": "Snipping Tool OCR requires Windows 10 or Windows 11.",
-      "error_wechat_qq_requires_windows": "WeChat/QQ OCR requires Windows with WeChat or QQ installed.",
-      "error_baidu_api_key_required": "Baidu OCR API key is required.",
-      "error_baidu_secret_key_required": "Baidu OCR secret key is required.",
-      "error_baidu_access_token_missing": "Baidu OCR did not return an access token.",
-      "error_youdao_app_key_required": "Youdao OCR app key is required.",
-      "error_youdao_secret_key_required": "Youdao OCR secret key is required.",
-      "error_youdao_failed": "Youdao OCR failed with errorCode {code}.",
-      "error_volcano_access_key_required": "Volcano OCR access key is required.",
-      "error_volcano_secret_key_required": "Volcano OCR secret key is required.",
-      "error_bing_api_key_required": "Bing/Azure Vision API key is required.",
-      "error_bing_base_url_required": "Bing/Azure Vision endpoint base URL is required. Example: https://<resource>.cognitiveservices.azure.com",
-      "error_google_api_key_required": "Google Cloud Vision API key is required.",
-      "error_llm_api_key_required": "OpenAI-compatible vision API key is required.",
-      "error_llm_base_url_required": "OpenAI-compatible base URL is required.",
-      "error_llm_model_required": "Vision model name is required.",
-      "error_offline_reserved": "Offline OCR is not implemented yet. This slot is reserved for a future built-in OCR engine.",
-      "settings_screenshot_capture_method": "Screenshot method",
-      "settings_screenshot_capture_method_tip": "Use Wox Screenshot for cross-platform capture. The legacy Screenshot OCR built-in selector is Windows-only.",
-      "settings_option_capture_wox": "Wox Screenshot",
-      "settings_option_capture_builtin": "Built-in Screenshot OCR selector",
-      "settings_skip_confirm_tip": "After drawing a region, confirm the capture automatically. Wox Screenshot requires Wox with Node.js SDK 0.0.126 support or later.",
-      "error_builtin_capture_platform_unsupported": "The built-in Screenshot OCR selector is only available on Windows. Use Wox Screenshot on this platform.",
-      "error_wox_screenshot_unavailable": "Wox Screenshot API is not available in this Wox version."
+      "ux_locale": "en",
+      "engine_default": "Automatic",
+      "provider_bridge": "Custom bridge",
+      "action_copy_capture": "Capture and copy",
+      "inherit": "Use global setting",
+      "image_code": "Code",
+      "text_code": "Code (keep indentation)",
+      "history_text": "Text only",
+      "group_start": "Quick actions",
+      "field_default_command": "Default action",
+      "hint_default_command": "Runs on Enter when you type just ocr.",
+      "choice_wox": "Wox Screenshot",
+      "choice_builtin": "Built-in selector (Windows only)",
+      "field_screenshot_capture_method": "Capture tool",
+      "field_skip_confirm_after_selection": "Start on mouse release",
+      "hint_skip_confirm_after_selection": "Turn off to confirm the selection first.",
+      "field_copy_notice": "Notify after quick copy",
+      "field_auto_execute_commands": "Run complete commands as you type",
+      "hint_auto_execute_commands": "To run just once, append a space and --run, --go or ! instead.",
+      "field_auto_recognize_selected_image": "Automatically recognize a single pasted or dropped image",
+      "hint_auto_recognize_selected_image": "Only uses the bundled local helper; no external tools or cloud services.",
+      "group_engine": "Recognition and history",
+      "field_ocr_engine": "OCR engine",
+      "hint_ocr_engine": "Automatic keeps your previous choice or uses the local default. Manage models with ocr models.",
+      "choice_none": "Off",
+      "choice_general": "General",
+      "choice_game": "Game subtitles",
+      "choice_document": "Document",
+      "choice_manga": "Manga",
+      "field_image_mode": "Image preprocessing",
+      "hint_image_mode": "Adaptive adjusts small text, dark backgrounds and contrast as needed. You can turn it off or pick a preset. Originals are retained.",
+      "choice_text": "Text",
+      "choice_markdown": "Markdown",
+      "choice_table": "Table",
+      "choice_formula": "Formula",
+      "choice_handwriting": "Handwriting",
+      "choice_layout": "Complex layout",
+      "field_recognition_format": "Recognition format",
+      "hint_recognition_format": "Specialized formats such as tables and formulas need a capable vision model. This will not switch engines automatically.",
+      "choice_raw": "Original",
+      "choice_smart": "Smart paragraphs",
+      "choice_plain": "Plain text",
+      "choice_single": "Single line",
+      "field_text_mode": "Text formatting",
+      "hint_text_mode": "Checked fields keeps the layout and original text available. Code skips corrections.",
+      "group_send": "Translation handoff",
+      "field_translate_query_prefix": "Target query prefix",
+      "hint_translate_query_prefix": "Leave blank for tr (requires LuxTranslate), or enter another plugin keyword and arguments. Only text is passed.",
+      "field_auto_translate_after_ocr": "Send text when no action is specified",
+      "hint_auto_translate_after_ocr": "Applies to clipboard and file commands and presets with no action. Explicit view and copy actions always take precedence.",
+      "group_presets": "Custom presets",
+      "column_name": "Name",
+      "column_command": "Bridge executable",
+      "tip_command": "No arguments. The program receives one image path and writes UTF-8 text or JSON.",
+      "column_source": "Input",
+      "choice_capture": "Capture",
+      "choice_clipboard": "Clipboard",
+      "choice_file": "Image file",
+      "column_engine": "Engine",
+      "column_imageMode": "Preprocessing",
+      "column_format": "Format",
+      "column_textMode": "Text formatting",
+      "column_action": "Action",
+      "choice_view": "Show results",
+      "choice_handoff": "Pass to target plugin",
+      "column_skipConfirm": "Confirm selection",
+      "choice_true": "Skip",
+      "choice_false": "Confirm",
+      "field_ocr_presets": "Recognition presets",
+      "hint_ocr_presets": "For example, ocr game runs the game preset. Add a path after file presets.",
+      "group_services": "External engines",
+      "field_windows_language": "Windows OCR languages",
+      "hint_windows_language": "Leave blank or use auto, or enter installed languages separated by commas, e.g. zh-CN,ja-JP,en-US.",
+      "field_offline_command": "Tesseract executable",
+      "hint_offline_command": "Leave blank for tesseract on PATH, or enter an absolute path without arguments.",
+      "field_offline_languages": "Tesseract languages",
+      "hint_offline_languages": "Leave blank for chi_sim+jpn+eng, or join installed language IDs with +.",
+      "column_provider": "Service",
+      "column_baseUrl": "Model base URL",
+      "tip_baseUrl": "Example: https://api.openai.com/v1",
+      "column_model": "Model ID",
+      "column_apiKey": "Model API key",
+      "field_ocr_provider_table": "Vision models and bridges",
+      "hint_ocr_provider_table": "Only the first row per service is used. For a vision model, supply its base URL, model ID and required API key; images are sent there. Bridges use only the executable path. Legacy Snipping Tool or WeChat/QQ options without a bridge use Windows OCR.",
+      "field_request_timeout_ms": "OCR timeout (ms)",
+      "hint_request_timeout_ms": "Leave blank for 15,000 ms or enter a positive integer. Timeouts never switch to cloud recognition.",
+      "group_history": "History and privacy",
+      "choice_off": "Off",
+      "choice_images": "Text and images",
+      "field_history_mode": "Recognition history",
+      "hint_history_mode": "Off keeps existing records and ocr last available. Wox history is separate.",
+      "field_history_limit": "Maximum entries",
+      "hint_history_limit": "Leave blank for 50 entries. Range: 1–1,000.",
+      "field_history_days": "Retention in days",
+      "hint_history_days": "Leave blank for 30 days. Use 0 for no expiry, up to 3,650 days. The entry limit still applies.",
+      "preset_command": "Command",
+      "preset_command_tip": "Example: game for ocr game. Do not reuse built-in or duplicate commands.",
+      "provider_balanced": "Balanced · Windows first, then PP-OCR if needed",
+      "provider_paddle": "Legacy · PP-OCRv5 Mobile",
+      "choice_adaptive": "Adaptive (recommended)",
+      "choice_corrected": "Checked fields · Keep layout",
+      "provider_paddle_v6": "Accuracy · PP-OCRv6 Small",
+      "field_translation_layout": "Layout before sending",
+      "hint_translation_layout": "In Checked fields, join wrapped lines only when sending. Copies, Original and Code stay unchanged. Auto only affects tr. Select Send paragraphs for a custom translation keyword.",
+      "translation_auto": "Auto · Join wraps for tr only",
+      "translation_paragraphs": "Send paragraphs · Include custom targets",
+      "translation_keep": "Send as displayed",
+      "group_advanced": "More settings",
+      "group_input": "Capture and input",
+      "group_layout": "Recognition and layout",
+      "group_overrides": "Override recognition settings",
+      "hint_overrides": "Unspecified options follow the global settings.",
+      "field_settings_section": "Category",
+      "choice_closed": "Collapsed",
+      "hint_history_disabled": "Enable recognition history above to set entry and retention limits.",
+      "engine_active_paddle_v6": "PP-OCRv6 Small first, then Windows OCR on failure or empty output.",
+      "engine_active_balanced": "Balanced: Windows OCR first, PP-OCR as needed.",
+      "engine_active_windows_app_sdk": "Currently using Windows OCR.",
+      "engine_active_offline": "Currently using Tesseract.",
+      "engine_active_paddle": "Currently using PP-OCRv5 Mobile.",
+      "engine_active_llm": "Using a vision model. Images are sent to the configured service.",
+      "engine_active_snipping_tool": "Using the Snipping Tool bridge.",
+      "engine_active_wechat_qq": "Using the WeChat / QQ bridge.",
+      "engine_active_bridge": "Using the custom bridge.",
+      "engine_active_v6_only": "Currently using PP-OCRv6 Small."
     },
     "zh_CN": {
       "plugin_name": "截图 OCR",
-      "plugin_description": "测试版：截图或读取图片，并使用 OCR 识别文字。它可以作为独立 OCR 插件使用，也可以和 LuxTranslate 协同完成截图翻译。",
-      "settings_group_basic": "基础行为",
-      "settings_default_command": "回车默认行为",
-      "settings_default_command_tip": "在 ocr 帮助界面按回车时执行的操作。ocr tr：截图并翻译。ocr capture：仅截图并 OCR。ocr clipboard：读取剪贴板并 OCR。",
-      "settings_option_translate": "ocr tr — 截图、OCR 并翻译",
-      "settings_option_capture": "ocr capture — 仅截图并 OCR",
-      "settings_option_clipboard": "ocr clipboard — 读取剪贴板并 OCR",
-      "settings_group_providers": "OCR 服务",
-      "settings_default_provider": "默认 OCR 服务",
-      "settings_group_free_ocr": "免配置 OCR",
-      "settings_group_llm_ocr": "大模型 OCR",
-      "settings_group_advanced": "高级设置",
-      "settings_ocr_service_type": "OCR 服务类型",
-      "settings_ocr_service_type_tip": "Windows 可使用免配置本地 OCR，或将 OCR 请求交给已配置的视觉大模型。macOS/Linux 使用大模型 OCR。",
-      "settings_option_free_ocr": "免配置 OCR",
-      "settings_option_llm_ocr": "大模型 OCR",
-      "settings_free_ocr_provider": "免配置 OCR 服务",
-      "settings_free_ocr_provider_tip": "仅 Windows 可用的免 API Key 服务。Snipping Tool 和微信/QQ 可选本地桥接命令；未配置时回退到内置 Windows OCR 辅助程序。",
-      "settings_timeout": "请求超时",
-      "settings_translate_prefix": "翻译查询前缀",
-      "settings_auto_translate": "OCR 后自动翻译",
-      "settings_auto_execute": "完整命令自动执行",
-      "settings_auto_execute_tip": "输入可识别的 OCR 命令后立即执行，不需要按回车。也可以在命令末尾追加 --run 来单次自动执行。",
-      "settings_auto_recognize_selected_image": "自动识别粘贴或拖入的单张图片",
-      "settings_auto_recognize_selected_image_tip": "当前 OCR 服务使用内置 Windows OCR 辅助程序时，向 Wox 粘贴或拖入一张图片会自动开始识别。",
-      "settings_skip_confirm": "框选后直接识别（跳过确认）",
-      "settings_provider_table": "大模型 OCR 配置",
-      "settings_provider_table_tip": "配置 OpenAI 兼容的视觉大模型 OCR。保留一行当前要使用的模型配置即可。",
-      "table_name": "名称",
-      "table_provider": "服务",
-      "table_api_key": "API Key",
-      "table_base_url": "Base URL",
-      "table_model": "模型",
-      "provider_windows_app_sdk": "Windows App SDK 本地 OCR",
-      "provider_snipping_tool": "Snipping Tool OCR（需要 Windows 10/11）",
-      "provider_wechat_qq": "微信/QQ OCR（需要安装微信或 QQ）",
-      "provider_baidu": "百度 OCR",
-      "provider_youdao": "有道 OCR",
-      "provider_volcano": "火山 OCR",
-      "provider_bing": "Bing/Azure Vision",
-      "provider_google_vision": "Google Cloud Vision",
+      "plugin_description": "截图、粘贴或拖入图片，提取、整理和复制文字，也可把结果交给其他插件。",
+      "provider_windows_app_sdk": "Windows 本地 OCR",
+      "provider_snipping_tool": "截图工具桥接 / Windows OCR",
+      "provider_wechat_qq": "微信 / QQ 桥接或 Windows OCR",
       "provider_llm": "OpenAI 兼容视觉模型",
-      "provider_llm_with_model": "Vision LLM ({model})",
-      "provider_offline": "离线 OCR（预留）",
-      "help_title": "截图 OCR",
-      "help_subtitle": "使用 ocr capture|cap、ocr clipboard|cb、ocr file|f <path> 或 ocr translate|tr",
-      "help_preview_command": "命令",
-      "help_preview_description": "说明",
-      "help_preview_capture": "截取区域并识别文字",
-      "help_preview_clipboard": "识别剪贴板中的图片",
-      "help_preview_file": "识别已有的图片文件",
-      "help_preview_translate": "截图、识别并发送到翻译",
-      "help_preview_clipboard_translate": "识别剪贴板图片并发送到翻译",
-      "help_preview_auto_run": "不按回车，输入后立即执行",
-      "unknown_help_subtitle": "输入 ocr 获取帮助。",
-      "action_capture": "截图并 OCR",
-      "action_clipboard": "读取剪贴板图片并 OCR",
-      "action_file": "识别图片文件",
-      "action_translate_capture": "截图、OCR 并翻译",
-      "action_translate_clipboard": "读取剪贴板图片、OCR 并翻译",
+      "provider_offline": "Tesseract 离线 OCR",
+      "action_capture": "截图并查看文字",
+      "action_clipboard": "识别剪贴板图片",
+      "action_translate_capture": "截图并发送给目标插件",
       "action_copy_text": "复制识别文本",
-      "action_translate_text": "翻译识别文本",
-      "action_recognize_selected_image": "识别图片",
-      "action_translate_selected_image": "识别并翻译",
-      "action_recognize_selected_images": "识别全部图片",
-      "action_translate_selected_images": "识别全部并翻译",
-      "result_ready": "准备就绪",
-      "result_auto_running": "正在自动执行...",
-      "result_processing": "正在识别文字...",
-      "result_capture_processing": "选择要识别的区域",
-      "result_clipboard_processing": "正在读取剪贴板图片...",
-      "result_no_clipboard_image": "剪贴板中没有图片",
-      "result_cancelled": "截图已取消",
-      "result_failed": "OCR 失败",
-      "result_empty": "未识别到文字",
-      "result_selected_images_count": "{count} 张图片",
-      "result_batch_processing": "正在识别第 {current}/{total} 张图片...",
-      "result_batch_summary": "{success} 张已识别，{failed} 张失败",
-      "result_batch_no_text": "所有图片均未识别到文字",
-      "preview_source_image": "来源图片",
-      "preview_provider": "服务",
-      "preview_text": "识别文本",
-      "llm_system_prompt": "你是一个 OCR 引擎。从图片中提取所有可读文字。只返回文字内容，保留有意义的换行。",
-      "llm_user_prompt": "识别此图片文件中的文字：{filename}",
-      "error_image_file_path_empty": "图片文件路径为空。",
-      "error_unknown_command": "未知 OCR 命令：{command}",
-      "error_image_file_missing": "图片文件不存在：{path}",
-      "error_capture_platform_unsupported": "当前平台不可用截图功能。",
-      "error_clipboard_platform_unsupported": "剪贴板图片读取暂仅支持 Windows。macOS/Linux 适配预留中。",
-      "error_windows_capture_failed": "Windows 截图失败。{message}",
-      "error_wox_screenshot_failed": "Wox 截图失败。{message}",
-      "error_clipboard_read_failed": "读取剪贴板图片失败。{message}",
-      "error_provider_request_failed": "{provider} 请求失败，状态码 {status}：{body}",
-      "error_provider_invalid_json": "{provider} 返回了无效的 JSON：{message}",
-      "error_provider_failed": "{provider} 失败。{message}",
-      "error_command_failed": "{provider} 失败：{message}",
-      "error_plugin_directory_required": "Windows 本地 OCR 需要插件目录。",
-      "error_windows_ocr_helper_missing": "未找到 Windows 本地 OCR 辅助程序：{path}",
-      "error_windows_app_sdk_requires_windows": "Windows App SDK 本地 OCR 需要 Windows 10 或 Windows 11。",
-      "error_snipping_tool_requires_windows": "Snipping Tool OCR 需要 Windows 10 或 Windows 11。",
-      "error_wechat_qq_requires_windows": "微信/QQ OCR 需要在 Windows 上安装微信或 QQ。",
-      "error_baidu_api_key_required": "百度 OCR 需要 API Key。",
-      "error_baidu_secret_key_required": "百度 OCR 需要 Secret Key。",
-      "error_baidu_access_token_missing": "百度 OCR 未返回 access token。",
-      "error_youdao_app_key_required": "有道 OCR 需要 App Key。",
-      "error_youdao_secret_key_required": "有道 OCR 需要 Secret Key。",
-      "error_youdao_failed": "有道 OCR 失败，errorCode：{code}。",
-      "error_volcano_access_key_required": "火山 OCR 需要 Access Key。",
-      "error_volcano_secret_key_required": "火山 OCR 需要 Secret Key。",
-      "error_bing_api_key_required": "Bing/Azure Vision 需要 API Key。",
-      "error_bing_base_url_required": "Bing/Azure Vision 需要 Base URL。示例：https://<resource>.cognitiveservices.azure.com",
-      "error_google_api_key_required": "Google Cloud Vision 需要 API Key。",
-      "error_llm_api_key_required": "OpenAI 兼容视觉模型需要 API Key。",
-      "error_llm_base_url_required": "OpenAI 兼容视觉模型需要 Base URL。",
-      "error_llm_model_required": "需要指定视觉模型名称。",
-      "error_offline_reserved": "离线 OCR 尚未实现。此槽位预留给未来的内置 OCR 引擎。",
-      "settings_screenshot_capture_method": "截图方式",
-      "settings_screenshot_capture_method_tip": "跨平台截图请使用 Wox 截图。旧版 Screenshot OCR 内置截图仅支持 Windows。",
-      "settings_option_capture_wox": "Wox 截图",
-      "settings_option_capture_builtin": "Screenshot OCR 内置截图",
-      "settings_skip_confirm_tip": "框选完成后自动确认截图。Wox 截图需要 Wox 支持 Node.js SDK 0.0.126 或更新版本。",
-      "error_builtin_capture_platform_unsupported": "Screenshot OCR 内置截图仅支持 Windows。当前平台请使用 Wox 截图。",
-      "error_wox_screenshot_unavailable": "当前 Wox 版本不可用 Wox 截图 API。"
+      "ux_locale": "zh",
+      "engine_default": "自动",
+      "provider_bridge": "自定义桥接",
+      "action_copy_capture": "截图并复制文字",
+      "inherit": "跟随全局设置",
+      "image_code": "代码",
+      "text_code": "代码（保留缩进）",
+      "history_text": "仅文字",
+      "group_start": "快捷操作",
+      "field_default_command": "默认操作",
+      "hint_default_command": "仅输入 ocr 时，按回车执行。",
+      "choice_wox": "Wox 原生截图",
+      "choice_builtin": "内置选区窗口（仅 Windows）",
+      "field_screenshot_capture_method": "截图方式",
+      "field_skip_confirm_after_selection": "松手后直接识别",
+      "hint_skip_confirm_after_selection": "关闭后需确认选区。",
+      "field_copy_notice": "复制成功时提示",
+      "field_auto_execute_commands": "输入完整命令后自动执行",
+      "hint_auto_execute_commands": "也可仅在单次命令后加空格和 --run、--go 或 !。",
+      "field_auto_recognize_selected_image": "自动识别粘贴或拖入的单张图片",
+      "hint_auto_recognize_selected_image": "仅限随包提供的本地助手，不调用外部程序或云服务。",
+      "group_engine": "识别与历史",
+      "field_ocr_engine": "识别引擎",
+      "hint_ocr_engine": "自动沿用旧设置或本机首选。输入 ocr models 管理模型。",
+      "choice_none": "关闭",
+      "choice_general": "通用",
+      "choice_game": "游戏字幕",
+      "choice_document": "文档",
+      "choice_manga": "漫画",
+      "field_image_mode": "图片预处理",
+      "hint_image_mode": "自适应按小字、暗底和对比度决定是否处理，始终保留原图；可关闭或换预设。",
+      "choice_text": "纯文字",
+      "choice_markdown": "Markdown",
+      "choice_table": "表格",
+      "choice_formula": "数学公式",
+      "choice_handwriting": "手写文字",
+      "choice_layout": "复杂版面",
+      "field_recognition_format": "识别格式",
+      "hint_recognition_format": "表格、公式等专业格式需使用支持该能力的视觉模型。不会因此自动切换引擎。",
+      "choice_raw": "保留原文",
+      "choice_smart": "智能排版",
+      "choice_plain": "纯文本",
+      "choice_single": "单行",
+      "field_text_mode": "文字处理",
+      "hint_text_mode": "结构校对保留原排版，可随时查看原文。代码模式不校对。",
+      "group_send": "翻译联动",
+      "field_translate_query_prefix": "目标查询前缀",
+      "hint_translate_query_prefix": "留空使用 tr，需另装 LuxTranslate。可填其他插件的触发词和参数，只发送文字。",
+      "field_auto_translate_after_ocr": "未指定操作时自动联动",
+      "hint_auto_translate_after_ocr": "影响剪贴板、文件和未选完成动作的预设。明确的查看和复制操作优先。",
+      "group_presets": "自定义预设",
+      "column_name": "名称",
+      "column_command": "桥接程序路径",
+      "tip_command": "不带参数。程序接收一个图片路径，输出 UTF-8 文字或 JSON。",
+      "column_source": "输入",
+      "choice_capture": "区域截图",
+      "choice_clipboard": "剪贴板",
+      "choice_file": "图片文件",
+      "column_engine": "引擎",
+      "column_imageMode": "预处理",
+      "column_format": "识别格式",
+      "column_textMode": "文字处理",
+      "column_action": "完成动作",
+      "choice_view": "查看结果",
+      "choice_handoff": "发送给目标插件",
+      "column_skipConfirm": "选区确认",
+      "choice_true": "跳过",
+      "choice_false": "确认",
+      "field_ocr_presets": "识别预设",
+      "hint_ocr_presets": "例如输入 ocr game 调用 game 预设。文件预设需在命令后填路径。",
+      "group_services": "外部引擎",
+      "field_windows_language": "Windows 识别语言",
+      "hint_windows_language": "留空或 auto 自动选择。指定多个已装语言时用逗号分隔，如 zh-CN,ja-JP,en-US。",
+      "field_offline_command": "Tesseract 程序",
+      "hint_offline_command": "留空使用 PATH 中的 tesseract，或填写不带参数的绝对路径。",
+      "field_offline_languages": "Tesseract 语言包",
+      "hint_offline_languages": "留空使用 chi_sim+jpn+eng，其他语言包用 + 连接。",
+      "column_provider": "服务",
+      "column_baseUrl": "模型 Base URL",
+      "tip_baseUrl": "例：https://api.openai.com/v1",
+      "column_model": "模型名称",
+      "column_apiKey": "模型 API Key",
+      "field_ocr_provider_table": "视觉模型与自定义桥接",
+      "hint_ocr_provider_table": "每种服务只使用第一行。视觉模型需填写 Base URL、模型名及所需的 API Key，图片会发送至该服务。桥接只填程序路径。旧的截图工具、微信／QQ 选项未配程序时调用 Windows OCR。",
+      "field_request_timeout_ms": "识别超时（毫秒）",
+      "hint_request_timeout_ms": "留空为 15000 毫秒，需填正整数。超时不会改用云端。",
+      "group_history": "历史与隐私",
+      "choice_off": "关闭",
+      "choice_images": "文字与原图",
+      "field_history_mode": "识别历史",
+      "hint_history_mode": "关闭不清空旧记录。ocr last 仍可用，不影响 Wox 自身的历史。",
+      "field_history_limit": "最多保留条数",
+      "hint_history_limit": "留空保留 50 条，最多 1000 条。",
+      "field_history_days": "保留天数",
+      "hint_history_days": "留空保留 30 天，0 为永不过期，最多 3650 天。仍受条数限制。",
+      "preset_command": "命令",
+      "preset_command_tip": "如 game，执行时输入 ocr game。勿使用内置命令或重名。",
+      "provider_balanced": "均衡 · Windows 优先，按需调用 PP-OCR",
+      "provider_paddle": "兼容 · PP-OCRv5 Mobile",
+      "choice_adaptive": "自适应（推荐）",
+      "choice_corrected": "结构校对 · 保留排版",
+      "provider_paddle_v6": "精度优先 · PP-OCRv6 Small",
+      "field_translation_layout": "译前排版",
+      "hint_translation_layout": "在结构校对模式下，仅发送时合并自然段内的折行，不改变复制、原文或代码。自动模式仅处理 tr；自定义翻译触发词请选择「按自然段发送」。",
+      "translation_auto": "自动 · 仅 tr 合并折行",
+      "translation_paragraphs": "按自然段发送 · 包括自定义目标",
+      "translation_keep": "按当前排版发送",
+      "group_advanced": "更多设置",
+      "group_input": "截图与输入",
+      "group_layout": "识别与排版",
+      "group_overrides": "单独设置识别参数",
+      "hint_overrides": "未指定的选项沿用全局设置。",
+      "field_settings_section": "设置分类",
+      "choice_closed": "收起",
+      "hint_history_disabled": "先在上方开启识别历史，再设置保留条数和天数。",
+      "engine_active_paddle_v6": "当前首选 PP-OCRv6 Small，失败或无文字时使用 Windows OCR。",
+      "engine_active_balanced": "当前使用均衡模式：先用 Windows OCR，按需调用 PP-OCR。",
+      "engine_active_windows_app_sdk": "当前使用 Windows OCR。",
+      "engine_active_offline": "当前使用 Tesseract。",
+      "engine_active_paddle": "当前使用 PP-OCRv5 Mobile。",
+      "engine_active_llm": "当前使用视觉模型，图片会发送至所配置的服务。",
+      "engine_active_snipping_tool": "当前使用截图工具桥接。",
+      "engine_active_wechat_qq": "当前使用微信 / QQ 桥接。",
+      "engine_active_bridge": "当前使用自定义桥接。",
+      "engine_active_v6_only": "当前使用 PP-OCRv6 Small。"
     }
   },
   "Features": [
-    {
-      "Name": "querySelection"
-    },
-    {
-      "Name": "debounce",
-      "Params": {
-        "IntervalMs": 200
-      }
-    }
+    { "Name": "querySelection" },
+    { "Name": "debounce", "Params": { "IntervalMs": 200 } }
   ],
   "SettingDefinitions": [
-    {
-      "Type": "head",
-      "Value": {
-        "Content": "i18n:settings_group_basic",
-        "Style": {}
-      }
-    },
+    { "Type": "head", "Value": { "Content": "i18n:group_start" } },
     {
       "Type": "select",
       "Value": {
         "Key": "default_command",
-        "Label": "i18n:settings_default_command",
-        "Tooltip": "i18n:settings_default_command_tip",
-        "DefaultValue": "translate",
+        "Label": "i18n:field_default_command",
+        "Tooltip": "i18n:hint_default_command",
+        "DefaultValue": "capture",
         "Options": [
-          {
-            "Label": "i18n:settings_option_translate",
-            "Value": "translate"
-          },
-          {
-            "Label": "i18n:settings_option_capture",
-            "Value": "capture"
-          },
-          {
-            "Label": "i18n:settings_option_clipboard",
-            "Value": "clipboard"
-          }
-        ],
-        "Style": {
-          "Width": 360
-        }
-      }
-    },
-    {
-      "Type": "select",
-      "Value": {
-        "Key": "screenshot_capture_method",
-        "Label": "i18n:settings_screenshot_capture_method",
-        "Tooltip": "i18n:settings_screenshot_capture_method_tip",
-        "DefaultValue": "wox",
-        "Options": [
-          {
-            "Label": "i18n:settings_option_capture_wox",
-            "Value": "wox"
-          },
-          {
-            "Label": "i18n:settings_option_capture_builtin",
-            "Value": "builtin"
-          }
-        ],
-        "Style": {
-          "Width": 360
-        }
-      }
-    },
-    {
-      "Type": "select",
-      "Value": {
-        "Key": "ocr_service_type",
-        "Label": "i18n:settings_ocr_service_type",
-        "Tooltip": "i18n:settings_ocr_service_type_tip",
-        "DefaultValue": "free",
-        "Options": [
-          {
-            "Label": "i18n:settings_option_free_ocr",
-            "Value": "free"
-          },
-          {
-            "Label": "i18n:settings_option_llm_ocr",
-            "Value": "llm"
-          }
-        ],
-        "Style": {
-          "Width": 360
-        }
-      },
-      "DisabledInPlatforms": ["darwin", "linux"]
-    },
-    {
-      "Type": "checkbox",
-      "Value": {
-        "Key": "auto_translate_after_ocr",
-        "Label": "i18n:settings_auto_translate",
-        "DefaultValue": "false",
-        "Style": {
-          "Width": 360
-        }
-      }
-    },
-    {
-      "Type": "textbox",
-      "Value": {
-        "Key": "translate_query_prefix",
-        "Label": "i18n:settings_translate_prefix",
-        "DefaultValue": "tr",
-        "MaxLines": 1,
-        "Style": {
-          "Width": 220
-        }
+          { "Value": "capture", "Label": "i18n:action_capture" },
+          { "Value": "copy", "Label": "i18n:action_copy_capture" },
+          { "Value": "clipboard", "Label": "i18n:action_clipboard" },
+          { "Value": "translate", "Label": "i18n:action_translate_capture" }
+        ]
       }
     },
     {
       "Type": "checkbox",
       "Value": {
         "Key": "skip_confirm_after_selection",
-        "Label": "i18n:settings_skip_confirm",
-        "DefaultValue": "false",
-        "Style": {
-          "Width": 360
-        },
-        "Tooltip": "i18n:settings_skip_confirm_tip"
-      },
-      "DisabledInPlatforms": ["darwin", "linux"]
-    },
-    {
-      "Type": "checkbox",
-      "Value": {
-        "Key": "auto_execute_commands",
-        "Label": "i18n:settings_auto_execute",
-        "Tooltip": "i18n:settings_auto_execute_tip",
-        "DefaultValue": "false",
-        "Style": {
-          "Width": 360
-        }
+        "Label": "i18n:field_skip_confirm_after_selection",
+        "Tooltip": "i18n:hint_skip_confirm_after_selection",
+        "DefaultValue": "true"
       }
     },
     {
       "Type": "checkbox",
       "Value": {
-        "Key": "auto_recognize_selected_image",
-        "Label": "i18n:settings_auto_recognize_selected_image",
-        "Tooltip": "i18n:settings_auto_recognize_selected_image_tip",
-        "DefaultValue": "false",
-        "Style": {
-          "Width": 360
-        }
-      },
-      "DisabledInPlatforms": ["darwin", "linux"]
-    },
-    {
-      "Type": "newline",
-      "Value": {
-        "Style": {}
+        "Key": "copy_notice",
+        "Label": "i18n:field_copy_notice",
+        "DefaultValue": "true"
       }
     },
+    { "Type": "head", "Value": { "Content": "i18n:group_engine" } },
     {
-      "Type": "head",
+      "Type": "select",
       "Value": {
-        "Content": "i18n:settings_group_free_ocr",
-        "Style": {}
+        "Key": "ocr_engine",
+        "Label": "i18n:field_ocr_engine",
+        "Tooltip": "i18n:hint_ocr_engine",
+        "DefaultValue": "default",
+        "Options": [
+          { "Value": "default", "Label": "i18n:engine_default" },
+          { "Value": "balanced", "Label": "i18n:provider_balanced" },
+          { "Value": "paddle_v6", "Label": "i18n:provider_paddle_v6" },
+          { "Value": "paddle", "Label": "i18n:provider_paddle" },
+          {
+            "Value": "windows_app_sdk",
+            "Label": "i18n:provider_windows_app_sdk"
+          },
+          { "Value": "offline", "Label": "i18n:provider_offline" },
+          { "Value": "llm", "Label": "i18n:provider_llm" },
+          { "Value": "bridge", "Label": "i18n:provider_bridge" },
+          { "Value": "snipping_tool", "Label": "i18n:provider_snipping_tool" },
+          { "Value": "wechat_qq", "Label": "i18n:provider_wechat_qq" }
+        ]
+      }
+    },
+    { "Type": "dynamic", "Value": { "Key": "engine_status" } },
+    {
+      "Type": "select",
+      "Value": {
+        "Key": "text_mode",
+        "Label": "i18n:field_text_mode",
+        "Tooltip": "i18n:hint_text_mode",
+        "DefaultValue": "corrected",
+        "Options": [
+          { "Value": "corrected", "Label": "i18n:choice_corrected" },
+          { "Value": "raw", "Label": "i18n:choice_raw" },
+          { "Value": "smart", "Label": "i18n:choice_smart" },
+          { "Value": "plain", "Label": "i18n:choice_plain" },
+          { "Value": "single", "Label": "i18n:choice_single" },
+          { "Value": "code", "Label": "i18n:text_code" }
+        ]
       }
     },
     {
       "Type": "select",
       "Value": {
-        "Key": "default_free_ocr_provider",
-        "Label": "i18n:settings_free_ocr_provider",
-        "Tooltip": "i18n:settings_free_ocr_provider_tip",
-        "DefaultValue": "windows_app_sdk",
+        "Key": "history_mode",
+        "Label": "i18n:field_history_mode",
+        "Tooltip": "i18n:hint_history_mode",
+        "DefaultValue": "off",
         "Options": [
-          {
-            "Label": "i18n:provider_windows_app_sdk",
-            "Value": "windows_app_sdk"
-          },
-          {
-            "Label": "i18n:provider_snipping_tool",
-            "Value": "snipping_tool"
-          },
-          {
-            "Label": "i18n:provider_wechat_qq",
-            "Value": "wechat_qq"
-          }
-        ],
-        "Style": {
-          "Width": 360
-        }
-      },
-      "DisabledInPlatforms": ["darwin", "linux"]
-    },
-    {
-      "Type": "newline",
-      "Value": {
-        "Style": {}
+          { "Value": "off", "Label": "i18n:choice_off" },
+          { "Value": "text", "Label": "i18n:history_text" },
+          { "Value": "images", "Label": "i18n:choice_images" }
+        ]
       }
     },
+    { "Type": "head", "Value": { "Content": "i18n:group_advanced" } },
     {
-      "Type": "head",
+      "Type": "select",
       "Value": {
-        "Content": "i18n:settings_group_llm_ocr",
-        "Style": {}
+        "Key": "settings_section",
+        "Label": "i18n:field_settings_section",
+        "DefaultValue": "closed",
+        "Options": [
+          { "Value": "closed", "Label": "i18n:choice_closed" },
+          { "Value": "capture", "Label": "i18n:group_input" },
+          { "Value": "recognition", "Label": "i18n:group_layout" },
+          { "Value": "handoff", "Label": "i18n:group_send" },
+          { "Value": "presets", "Label": "i18n:group_presets" },
+          { "Value": "external", "Label": "i18n:group_services" },
+          { "Value": "history", "Label": "i18n:group_history" }
+        ]
       }
     },
-    {
-      "Type": "table",
-      "Value": {
-        "Key": "ocr_provider_table",
-        "Title": "i18n:settings_provider_table",
-        "Tooltip": "i18n:settings_provider_table_tip",
-        "DefaultValue": "[{\"name\":\"Vision LLM\",\"provider\":\"llm\",\"apiKey\":\"\",\"baseUrl\":\"https://api.openai.com/v1\",\"model\":\"gpt-4o-mini\"}]",
-        "SortColumnKey": "name",
-        "SortOrder": "asc",
-        "MaxHeight": 320,
-        "Columns": [
-          {
-            "Key": "name",
-            "Label": "i18n:table_name",
-            "Type": "text",
-            "Width": 150
-          },
-          {
-            "Key": "provider",
-            "Label": "i18n:table_provider",
-            "Type": "select",
-            "Width": 190,
-            "SelectOptions": [
-              {
-                "Label": "i18n:provider_llm",
-                "Value": "llm"
-              }
-            ]
-          },
-          {
-            "Key": "apiKey",
-            "Label": "i18n:table_api_key",
-            "Type": "text",
-            "Width": 320,
-            "HideInTable": true
-          },
-          {
-            "Key": "baseUrl",
-            "Label": "i18n:table_base_url",
-            "Type": "text",
-            "Width": 360,
-            "HideInTable": true
-          },
-          {
-            "Key": "model",
-            "Label": "i18n:table_model",
-            "Type": "text",
-            "Width": 240,
-            "HideInTable": true
-          }
-        ],
-        "Style": {
-          "Width": 780
-        }
-      }
-    },
-    {
-      "Type": "newline",
-      "Value": {
-        "Style": {}
-      }
-    },
-    {
-      "Type": "head",
-      "Value": {
-        "Content": "i18n:settings_group_advanced",
-        "Style": {}
-      }
-    },
-    {
-      "Type": "textbox",
-      "Value": {
-        "Key": "request_timeout_ms",
-        "Label": "i18n:settings_timeout",
-        "DefaultValue": "15000",
-        "Suffix": "ms",
-        "MaxLines": 1,
-        "Validators": [
-          {
-            "Type": "is_number",
-            "Value": {
-              "IsInteger": true,
-              "IsFloat": false
-            }
-          }
-        ],
-        "Style": {
-          "Width": 220
-        }
-      }
-    }
+    { "Type": "dynamic", "Value": { "Key": "screenshot_capture_method" } },
+    { "Type": "dynamic", "Value": { "Key": "auto_execute_commands" } },
+    { "Type": "dynamic", "Value": { "Key": "auto_recognize_selected_image" } },
+    { "Type": "dynamic", "Value": { "Key": "image_mode" } },
+    { "Type": "dynamic", "Value": { "Key": "recognition_format" } },
+    { "Type": "dynamic", "Value": { "Key": "windows_language" } },
+    { "Type": "dynamic", "Value": { "Key": "request_timeout_ms" } },
+    { "Type": "dynamic", "Value": { "Key": "translate_query_prefix" } },
+    { "Type": "dynamic", "Value": { "Key": "translation_layout" } },
+    { "Type": "dynamic", "Value": { "Key": "auto_translate_after_ocr" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr_presets" } },
+    { "Type": "dynamic", "Value": { "Key": "offline_command" } },
+    { "Type": "dynamic", "Value": { "Key": "offline_languages" } },
+    { "Type": "dynamic", "Value": { "Key": "ocr_provider_table" } },
+    { "Type": "dynamic", "Value": { "Key": "history_limit" } },
+    { "Type": "dynamic", "Value": { "Key": "history_days" } }
   ]
 }

@@ -1,0 +1,408 @@
+{
+  "capture": [
+    {
+      "Type": "select",
+      "Value": {
+        "Key": "screenshot_capture_method",
+        "Label": "i18n:field_screenshot_capture_method",
+        "DefaultValue": "wox",
+        "Options": [
+          { "Value": "wox", "Label": "i18n:choice_wox" },
+          { "Value": "builtin", "Label": "i18n:choice_builtin" }
+        ]
+      }
+    },
+    {
+      "Type": "checkbox",
+      "Value": {
+        "Key": "auto_execute_commands",
+        "Label": "i18n:field_auto_execute_commands",
+        "Tooltip": "i18n:hint_auto_execute_commands",
+        "DefaultValue": "false"
+      }
+    },
+    {
+      "Type": "checkbox",
+      "Value": {
+        "Key": "auto_recognize_selected_image",
+        "Label": "i18n:field_auto_recognize_selected_image",
+        "Tooltip": "i18n:hint_auto_recognize_selected_image",
+        "DefaultValue": "false"
+      },
+      "DisabledInPlatforms": ["darwin", "linux"]
+    }
+  ],
+  "recognition": [
+    {
+      "Type": "select",
+      "Value": {
+        "Key": "image_mode",
+        "Label": "i18n:field_image_mode",
+        "Tooltip": "i18n:hint_image_mode",
+        "DefaultValue": "adaptive",
+        "Options": [
+          { "Value": "adaptive", "Label": "i18n:choice_adaptive" },
+          { "Value": "none", "Label": "i18n:choice_none" },
+          { "Value": "general", "Label": "i18n:choice_general" },
+          { "Value": "game", "Label": "i18n:choice_game" },
+          { "Value": "document", "Label": "i18n:choice_document" },
+          { "Value": "code", "Label": "i18n:image_code" },
+          { "Value": "manga", "Label": "i18n:choice_manga" }
+        ]
+      }
+    },
+    {
+      "Type": "select",
+      "Value": {
+        "Key": "recognition_format",
+        "Label": "i18n:field_recognition_format",
+        "Tooltip": "i18n:hint_recognition_format",
+        "DefaultValue": "text",
+        "Options": [
+          { "Value": "text", "Label": "i18n:choice_text" },
+          { "Value": "markdown", "Label": "i18n:choice_markdown" },
+          { "Value": "table", "Label": "i18n:choice_table" },
+          { "Value": "formula", "Label": "i18n:choice_formula" },
+          { "Value": "handwriting", "Label": "i18n:choice_handwriting" },
+          { "Value": "layout", "Label": "i18n:choice_layout" }
+        ]
+      }
+    },
+    {
+      "Type": "textbox",
+      "Value": {
+        "Key": "windows_language",
+        "Label": "i18n:field_windows_language",
+        "Tooltip": "i18n:hint_windows_language",
+        "DefaultValue": "auto",
+        "MaxLines": 1
+      },
+      "DisabledInPlatforms": ["darwin", "linux"]
+    },
+    {
+      "Type": "textbox",
+      "Value": {
+        "Key": "request_timeout_ms",
+        "Label": "i18n:field_request_timeout_ms",
+        "Tooltip": "i18n:hint_request_timeout_ms",
+        "DefaultValue": "15000",
+        "MaxLines": 1,
+        "Validators": [
+          {
+            "Type": "is_number",
+            "Value": { "IsInteger": true, "IsFloat": false }
+          }
+        ]
+      }
+    }
+  ],
+  "handoff": [
+    {
+      "Type": "textbox",
+      "Value": {
+        "Key": "translate_query_prefix",
+        "Label": "i18n:field_translate_query_prefix",
+        "Tooltip": "i18n:hint_translate_query_prefix",
+        "DefaultValue": "tr",
+        "MaxLines": 1
+      }
+    },
+    {
+      "Type": "select",
+      "Value": {
+        "Key": "translation_layout",
+        "Label": "i18n:field_translation_layout",
+        "Tooltip": "i18n:hint_translation_layout",
+        "DefaultValue": "auto",
+        "Options": [
+          { "Value": "auto", "Label": "i18n:translation_auto" },
+          { "Value": "paragraphs", "Label": "i18n:translation_paragraphs" },
+          { "Value": "keep", "Label": "i18n:translation_keep" }
+        ]
+      }
+    },
+    {
+      "Type": "checkbox",
+      "Value": {
+        "Key": "auto_translate_after_ocr",
+        "Label": "i18n:field_auto_translate_after_ocr",
+        "Tooltip": "i18n:hint_auto_translate_after_ocr",
+        "DefaultValue": "false"
+      }
+    }
+  ],
+  "presets": [
+    {
+      "Type": "table",
+      "Value": {
+        "Key": "ocr_presets",
+        "Title": "i18n:field_ocr_presets",
+        "Tooltip": "i18n:hint_ocr_presets",
+        "DefaultValue": "[]",
+        "SortColumnKey": "name",
+        "SortOrder": "asc",
+        "MaxHeight": 320,
+        "Columns": [
+          {
+            "Key": "name",
+            "Label": "i18n:column_name",
+            "Width": 150,
+            "Type": "text",
+            "Validators": [{ "Type": "not_empty", "Value": {} }]
+          },
+          {
+            "Key": "command",
+            "Label": "i18n:preset_command",
+            "Width": 115,
+            "Type": "text",
+            "Validators": [{ "Type": "not_empty", "Value": {} }],
+            "Tooltip": "i18n:preset_command_tip"
+          },
+          {
+            "Key": "source",
+            "Label": "i18n:column_source",
+            "Width": 120,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "capture", "Label": "i18n:choice_capture" },
+              { "Value": "clipboard", "Label": "i18n:choice_clipboard" },
+              { "Value": "file", "Label": "i18n:choice_file" }
+            ],
+            "Validators": [{ "Type": "not_empty", "Value": {} }]
+          },
+          {
+            "Key": "action",
+            "Label": "i18n:column_action",
+            "Width": 160,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "default", "Label": "i18n:inherit" },
+              { "Value": "view", "Label": "i18n:choice_view" },
+              { "Value": "copy", "Label": "i18n:action_copy_text" },
+              { "Value": "handoff", "Label": "i18n:choice_handoff" }
+            ]
+          },
+          {
+            "Key": "engine",
+            "Label": "i18n:column_engine",
+            "Width": 165,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "default", "Label": "i18n:inherit" },
+              { "Value": "balanced", "Label": "i18n:provider_balanced" },
+              { "Value": "paddle_v6", "Label": "i18n:provider_paddle_v6" },
+              { "Value": "paddle", "Label": "i18n:provider_paddle" },
+              {
+                "Value": "windows_app_sdk",
+                "Label": "i18n:provider_windows_app_sdk"
+              },
+              { "Value": "offline", "Label": "i18n:provider_offline" },
+              { "Value": "llm", "Label": "i18n:provider_llm" },
+              { "Value": "bridge", "Label": "i18n:provider_bridge" },
+              {
+                "Value": "snipping_tool",
+                "Label": "i18n:provider_snipping_tool"
+              },
+              { "Value": "wechat_qq", "Label": "i18n:provider_wechat_qq" }
+            ],
+            "Group": "overrides"
+          },
+          {
+            "Key": "imageMode",
+            "Label": "i18n:column_imageMode",
+            "Width": 140,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "default", "Label": "i18n:inherit" },
+              { "Value": "adaptive", "Label": "i18n:choice_adaptive" },
+              { "Value": "none", "Label": "i18n:choice_none" },
+              { "Value": "general", "Label": "i18n:choice_general" },
+              { "Value": "game", "Label": "i18n:choice_game" },
+              { "Value": "document", "Label": "i18n:choice_document" },
+              { "Value": "code", "Label": "i18n:image_code" },
+              { "Value": "manga", "Label": "i18n:choice_manga" }
+            ],
+            "HideInTable": true,
+            "Group": "overrides"
+          },
+          {
+            "Key": "format",
+            "Label": "i18n:column_format",
+            "Width": 145,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "default", "Label": "i18n:inherit" },
+              { "Value": "text", "Label": "i18n:choice_text" },
+              { "Value": "markdown", "Label": "i18n:choice_markdown" },
+              { "Value": "table", "Label": "i18n:choice_table" },
+              { "Value": "formula", "Label": "i18n:choice_formula" },
+              { "Value": "handwriting", "Label": "i18n:choice_handwriting" },
+              { "Value": "layout", "Label": "i18n:choice_layout" }
+            ],
+            "HideInTable": true,
+            "Group": "overrides"
+          },
+          {
+            "Key": "textMode",
+            "Label": "i18n:column_textMode",
+            "Width": 140,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "default", "Label": "i18n:inherit" },
+              { "Value": "corrected", "Label": "i18n:choice_corrected" },
+              { "Value": "raw", "Label": "i18n:choice_raw" },
+              { "Value": "smart", "Label": "i18n:choice_smart" },
+              { "Value": "plain", "Label": "i18n:choice_plain" },
+              { "Value": "single", "Label": "i18n:choice_single" },
+              { "Value": "code", "Label": "i18n:text_code" }
+            ],
+            "HideInTable": true,
+            "Group": "overrides"
+          },
+          {
+            "Key": "skipConfirm",
+            "Label": "i18n:column_skipConfirm",
+            "Width": 115,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "default", "Label": "i18n:inherit" },
+              { "Value": "true", "Label": "i18n:choice_true" },
+              { "Value": "false", "Label": "i18n:choice_false" }
+            ],
+            "HideInTable": true,
+            "Group": "overrides"
+          }
+        ],
+        "Groups": [
+          {
+            "Key": "overrides",
+            "Title": "i18n:group_overrides",
+            "Tooltip": "i18n:hint_overrides",
+            "CollapsedByDefault": true
+          }
+        ]
+      }
+    }
+  ],
+  "external": [
+    {
+      "Type": "textbox",
+      "Value": {
+        "Key": "offline_command",
+        "Label": "i18n:field_offline_command",
+        "Tooltip": "i18n:hint_offline_command",
+        "DefaultValue": "tesseract",
+        "MaxLines": 1
+      }
+    },
+    {
+      "Type": "textbox",
+      "Value": {
+        "Key": "offline_languages",
+        "Label": "i18n:field_offline_languages",
+        "Tooltip": "i18n:hint_offline_languages",
+        "DefaultValue": "chi_sim+jpn+eng",
+        "MaxLines": 1
+      }
+    },
+    {
+      "Type": "table",
+      "Value": {
+        "Key": "ocr_provider_table",
+        "Title": "i18n:field_ocr_provider_table",
+        "Tooltip": "i18n:hint_ocr_provider_table",
+        "DefaultValue": "[]",
+        "SortColumnKey": "name",
+        "SortOrder": "asc",
+        "MaxHeight": 320,
+        "Columns": [
+          {
+            "Key": "name",
+            "Label": "i18n:column_name",
+            "Width": 195,
+            "Type": "text"
+          },
+          {
+            "Key": "provider",
+            "Label": "i18n:column_provider",
+            "Width": 245,
+            "Type": "select",
+            "SelectOptions": [
+              { "Value": "llm", "Label": "i18n:provider_llm" },
+              { "Value": "bridge", "Label": "i18n:provider_bridge" },
+              {
+                "Value": "snipping_tool",
+                "Label": "i18n:provider_snipping_tool"
+              },
+              { "Value": "wechat_qq", "Label": "i18n:provider_wechat_qq" }
+            ],
+            "Validators": [{ "Type": "not_empty", "Value": {} }]
+          },
+          {
+            "Key": "baseUrl",
+            "Label": "i18n:column_baseUrl",
+            "Width": 300,
+            "Type": "text",
+            "HideInTable": true,
+            "Tooltip": "i18n:tip_baseUrl"
+          },
+          {
+            "Key": "model",
+            "Label": "i18n:column_model",
+            "Width": 180,
+            "Type": "text"
+          },
+          {
+            "Key": "apiKey",
+            "Label": "i18n:column_apiKey",
+            "Width": 220,
+            "Type": "text",
+            "HideInTable": true
+          },
+          {
+            "Key": "command",
+            "Label": "i18n:column_command",
+            "Width": 320,
+            "Type": "text",
+            "HideInTable": true,
+            "Tooltip": "i18n:tip_command"
+          }
+        ]
+      }
+    }
+  ],
+  "history": [
+    {
+      "Type": "textbox",
+      "Value": {
+        "Key": "history_limit",
+        "Label": "i18n:field_history_limit",
+        "Tooltip": "i18n:hint_history_limit",
+        "DefaultValue": "50",
+        "MaxLines": 1,
+        "Validators": [
+          {
+            "Type": "is_number",
+            "Value": { "IsInteger": true, "IsFloat": false }
+          }
+        ]
+      }
+    },
+    {
+      "Type": "textbox",
+      "Value": {
+        "Key": "history_days",
+        "Label": "i18n:field_history_days",
+        "Tooltip": "i18n:hint_history_days",
+        "DefaultValue": "30",
+        "MaxLines": 1,
+        "Validators": [
+          {
+            "Type": "is_number",
+            "Value": { "IsInteger": true, "IsFloat": false }
+          }
+        ]
+      }
+    }
+  ]
+}
