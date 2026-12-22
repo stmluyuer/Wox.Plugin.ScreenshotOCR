@@ -1,8 +1,8 @@
 // 只使用固定文案：外部程序或 HTTP 错误可能包含原文、路径、服务凭据。
 export const engineMessages: Record<string, [string, string]> = {
   engine_model_missing: [
-    "请用 ocr models 安装或修复本地 PP-OCR 模型。",
-    "Use ocr models to install or repair the PP-OCR models.",
+    "请在插件设置的「本地增强模型」中安装或修复 PP-OCR，也可输入 ocr models。",
+    "Install or repair PP-OCR under Local OCR models in plugin settings, or enter ocr models.",
   ],
   engine_model_failed: [
     "本地 PP-OCR 识别失败。可改用 Windows OCR。",
@@ -13,8 +13,8 @@ export const engineMessages: Record<string, [string, string]> = {
     "The local model returned no text. Used Windows OCR.",
   ],
   fallback_model_unavailable: [
-    "增强模型不可用，已保留系统识别结果。可用 ocr models 修复。",
-    "Enhancement unavailable. Kept Windows OCR. Check ocr models.",
+    "增强模型不可用，已保留系统识别结果。可在插件设置的「本地增强模型」中修复。",
+    "Kept the Windows OCR result. Repair the model under Local OCR models in plugin settings.",
   ],
   fallback_model_incomplete: [
     "增强结果缺字较多，已保留系统识别。",

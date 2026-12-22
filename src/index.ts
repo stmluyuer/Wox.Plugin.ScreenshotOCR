@@ -16,8 +16,14 @@ import {
   loadSettings,
   isLocalOcrProvider,
 } from "./settings";
-import { SettingsPage } from "./settings-page";
-import { LocalModels, packs, hasModels, modelKeys } from "./engines/models";
+import { SettingsPage, modelActionKey } from "./settings-page";
+import {
+  LocalModels,
+  packs,
+  hasModels,
+  modelKeys,
+  type ModelKey,
+} from "./engines/models";
 import { Host, action, sessionID } from "./host";
 import { Workflow } from "./workflow";
 import { HistoryStore } from "./storage";
@@ -69,8 +75,13 @@ export class ScreenshotOCR {
       }
     };
     const page = new SettingsPage(this.models.root);
-    await api.OnSettingChanged(ctx, (_ctx, key, value) => {
+    await api.OnSettingChanged(ctx, (c, key, value) => {
       if (!key.startsWith("ocr3_")) return;
+      if (key === modelActionKey) {
+        if (process.platform === "win32" && value)
+          this.modelSettingAction(c, value);
+        return;
+      }
       page.update(key, value);
       if (key === "ocr3_settings_section") return;
       this.cache = undefined;
@@ -99,6 +110,83 @@ export class ScreenshotOCR {
   }
   private settings(ctx: Context) {
     return (this.cache ??= loadSettings(this.host.api, ctx, this.models.root));
+  }
+
+  private installedModels() {
+    return modelKeys
+      .filter((key) => hasModels(this.models.root, key))
+      .map((key) => packs[key].name)
+      .join(" / ");
+  }
+
+  private modelSettingAction(ctx: Context, value: string) {
+    const { host } = this;
+    const key = modelKeys.find((k) => k === value);
+    if (!key && value !== "status") return;
+    // Wox 只在值变化时通知。立即复位，允许连续操作同一模型；启动时不重放保存值。
+    void host.api.SaveSetting(ctx, modelActionKey, "", false).catch(() =>
+      host.notify(
+        ctx,
+        host.say(
+          "模型菜单未能复位。要重复操作，请先选择其他选项。",
+          "Could not reset the model menu. Choose another option before repeating the action.",
+        ),
+      ),
+    );
+    if (key) {
+      void this.installModel(ctx, key);
+      return;
+    }
+    const names = this.installedModels();
+    void host.notify(
+      ctx,
+      names
+        ? host.say("已安装：", "Installed: ") + names
+        : host.say("尚未安装本地增强模型。", "No local OCR models installed."),
+    );
+  }
+
+  private async installModel(
+    ctx: Context,
+    key: ModelKey,
+    row?: { id: string; subtitle: string },
+  ) {
+    const { models, host } = this;
+    const { say } = host;
+    if (models.busy) {
+      await host.notify(
+        ctx,
+        say(
+          "已有模型正在校验或下载，请完成后重试。",
+          "A model is being checked or downloaded. Try again when it finishes.",
+        ),
+      );
+      return;
+    }
+    const name = packs[key].name;
+    const started = row
+      ? undefined
+      : host.notify(
+          ctx,
+          say("正在校验或下载 ", "Checking or downloading ") + name,
+        );
+    let title: string;
+    try {
+      await models.install(key);
+      this.cache = undefined;
+      title = say("本地模型已安装 · ", "Installed · ") + name;
+    } catch {
+      title =
+        name +
+        say(
+          " 校验或下载失败，请检查网络后重试。",
+          " could not be verified or downloaded. Check your network and try again.",
+        );
+    }
+    if (row)
+      await host.update(ctx, row.id, { Title: title, SubTitle: row.subtitle });
+    await started;
+    await host.notify(ctx, title);
   }
 
   private modelMenu(): Result[] {
@@ -161,26 +249,10 @@ export class ScreenshotOCR {
                 }))
               )
                 return;
-              void models
-                .install(key)
-                .then(async () => {
-                  this.cache = undefined;
-                  await host.update(ctx, a.ResultId, {
-                    Title: ready,
-                    SubTitle: size + " · " + hint,
-                  });
-                  await host.notify(ctx, ready);
-                })
-                .catch(async () => {
-                  const message = say(
-                    "模型校验或下载失败，请检查网络后在 ocr models 重试。",
-                    "Download or verification failed. Check your network and retry in ocr models.",
-                  );
-                  await host.update(ctx, a.ResultId, {
-                    Title: pack.name + " · " + message,
-                  });
-                  await host.notify(ctx, message);
-                });
+              void this.installModel(ctx, key, {
+                id: a.ResultId,
+                subtitle: size + " · " + hint,
+              });
             },
             true,
           ),
@@ -329,10 +401,7 @@ export class ScreenshotOCR {
       link(
         say("本地增强模型", "Local OCR models"),
         "models",
-        modelKeys
-          .filter((key) => hasModels(this.models.root, key))
-          .map((key) => packs[key].name)
-          .join(" / ") || say("按需安装", "Optional download"),
+        this.installedModels() || say("按需安装", "Optional download"),
       );
     if (s.presetErrors.length)
       rows.push(
