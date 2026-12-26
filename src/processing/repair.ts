@@ -208,7 +208,45 @@ function repair(
   return undefined;
 }
 
-export function repairStructuredText(text: string): string {
+// 只认 C# 类型声明、属性签名和泛型静态成员，匹配到签名就停，不进入赋值和注释。
+const typeDeclaration =
+  /^(?:(?:\/\/\/\s*)?<\/summary>\s*)?(?:(?:public|internal|private|protected|sealed|partial|abstract|static|readonly)\s+)+(?:class|struct|interface|record)\s+[A-Z]\w*(?=\s*(?:$|[<{(;:]))/;
+const memberDeclaration =
+  /^(?:(?:public|internal|private|protected|static|virtual|override|required)\s+)*[A-Z]\w*(?:\s*<[\w.,\s]+>\s*|\s+)[A-Z]\w*(?=\s*\{\s*(?:get|set|init)\b)/;
+const genericMember =
+  /^[A-Z]\w*\s*<[\w.,\s]+>(?=\s*(?:\.\s*[A-Z]\w*|,\s*Empty)\s*;)/;
+
+// 数字必须位于完整的 PascalCase 词片段中，且还原后命中常见编程用词。
+// 不猜昵称、编号或版本号；0 只在相邻的 10 → lo 中参与。
+const codeWord =
+  /^(?:Catalog|Collections?|Element|Fields?|Files?|Immutable|Mutable|Nullable|Result|Values?)$/;
+function repairDeclaration(line: string): string {
+  if (!line.includes("1")) return line;
+  const value = line.trimStart();
+  const head = (
+    typeDeclaration.exec(value) ??
+    memberDeclaration.exec(value) ??
+    genericMember.exec(value)
+  )?.[0];
+  if (!head) return line;
+  const fixed = head.replace(/[A-Z][a-z0-9]+(?=[A-Z]|\b)/g, (word) => {
+    const candidate = word.replace(/10/g, "lo").replace(/1/g, "l");
+    return codeWord.test(candidate) ? candidate : word;
+  });
+  return line.replace(head, fixed);
+}
+
+// 逐行校对时看不到多行字面量和注释的起点，整页有这些标记就不猜标识符。
+export function allowDeclarationRepair(text: string): boolean {
+  return !/\x60{3}|\/\*|@\$?"|"""/.test(text);
+}
+
+export function repairStructuredText(
+  text: string,
+  declarations = allowDeclarationRepair(text),
+): string {
+  if (declarations && text.includes("1"))
+    text = text.replace(/[^\r\n\f\u2028\u2029]+/g, repairDeclaration);
   const normalized = shadow(text);
   const chunks: string[] = [];
   let start = 0;

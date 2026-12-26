@@ -1,4 +1,4 @@
-import { repairStructuredText } from "./repair";
+import { allowDeclarationRepair, repairStructuredText } from "./repair";
 import { isIP } from "node:net";
 import type { OcrLine, TextMode } from "../types";
 import { paragraphLayout } from "./layout";
@@ -44,9 +44,13 @@ export function formatText(
       parts.length === lines.length * 2 - 1 &&
       lines.every((line, i) => line.text === parts[2 * i])
     ) {
+      const declarations = allowDeclarationRepair(text);
       lines.forEach((line, i) => {
         if (!line.edited)
-          parts[2 * i] = repairStructuredText(line.refined || line.text);
+          parts[2 * i] = repairStructuredText(
+            line.refined || line.text,
+            declarations,
+          );
       });
       text = parts.join("");
     }
