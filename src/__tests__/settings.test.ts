@@ -5,7 +5,6 @@ import {
   parsePresets,
   isLocalOcrProvider,
 } from "../settings";
-import { SettingsPage } from "../settings-page";
 import { options } from "../recognition";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -243,9 +242,10 @@ describe("settings", () => {
   });
 
   test("the preset editor keeps handoff overrides inside its collapsed group", () => {
-    const page = new SettingsPage("");
-    page.initialize({}, "presets");
-    expect(page.definition("ocr3_presets")).toMatchObject({
+    const editor = manifest.SettingDefinitions.find(
+      ({ Value }) => Value.Key === "ocr3_presets",
+    );
+    expect(editor).toMatchObject({
       Value: {
         Groups: [{ Key: "overrides", CollapsedByDefault: true }],
         Columns: expect.arrayContaining(

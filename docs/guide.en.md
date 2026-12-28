@@ -16,7 +16,7 @@ This guide covers the **1.1.0 release line**. You can [build it from source](bui
 
 Type just `ocr` or `截图识别` to see available actions. Press Enter to run the **Default action**. A fresh install starts with **Capture and view**. You can change it to capture and copy, read a clipboard image or send the text to another plugin. Both keywords work in all the examples below.
 
-**Where are the settings?** Open Screenshot OCR in Wox's plugin settings. You'll always see the default action, start on mouse release, copy notification, OCR engine, text formatting and recognition history. For other controls, open **More settings → Category** and pick the group named in this guide, such as **Capture and input**. Switching groups or choosing **Collapsed** keeps your saved values.
+**Where are the settings?** Open Screenshot OCR in Wox's plugin settings and scroll to **Capture and input**, **Recognition and layout**, **Translation handoff**, **History and privacy**, **Custom presets** or **External engines**. Your saved settings and presets still apply.
 
 **Try a short query:** Type `ocr copy`, press Enter and select `Platform 7 · 19:30`. Paste it into a text editor. Then use `ocr last 19` to find the time again without another capture.
 
@@ -207,7 +207,7 @@ Use **OCR engine** for your everyday choice and a preset or result action for ex
 
 ### Windows x64: system OCR and local models
 
-Enter `ocr models` in Wox, choose a version and press Enter to install it. Use the same menu to verify and repair an existing installation. The plugin downloads only the selected [detection and recognition models](https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml) from ModelScope on request and checks them against pinned SHA-256 checksums. No images or text are sent. The models run locally on your CPU without Python, a GPU or credentials.
+Choose an install or repair action under **Recognition and layout → Local OCR models**. It starts immediately. Alternatively, enter `ocr models` in Wox, choose a version and press Enter to install it. Use the same menu to verify and repair an existing installation. The plugin downloads only the selected [detection and recognition models](https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml) from ModelScope on request and checks them against pinned SHA-256 checksums. No images or text are sent. The models run locally on your CPU without Python, a GPU or credentials.
 
 | Model | Approx. download | Folder under the plugin data directory |
 | --- | ---: | --- |
@@ -258,7 +258,7 @@ If a selected bridge has no executable path, the plugin asks you to configure it
 
 `ocr last` works only in the current plugin session, even with history off. To retrieve text after a restart, change **Recognition history** from **Off** (the default) to **Text only** or **Text and images**. Text-only records can't restore the image. Browse with `ocr history` or search with a query like `ocr history 404`.
 
-- **Retention:** Once history is enabled, use **History and privacy** to set the entry limit (1–1,000, default 50) and retention in days (0–3,650, default 30). With zero days, the entry limit still applies.
+- **Retention:** Under **History and privacy**, you can preset the entry limit (1–1,000, default 50) and retention in days (0–3,650, default 30). Automatic cleanup runs only when history is on. With zero days, the entry limit still applies.
 - **Location:** Records are unencrypted local files in `ocr-history-v3` under the Wox plugin data directory. The `v3` suffix identifies the storage format, not the plugin version. Version 1.1.0 shares this directory with internal builds 2.7 and 2.8. Search, automatic cleanup and manual deletion apply only to that directory. The plugin doesn't import or delete older entries in `ocr-history-v1`.
 - **Deletion:** Use `ocr history` to delete individual entries or clear all records. Turning history off only hides previous entries. You can still clear them. Switching to **Text only** doesn't remove previously stored images. Deletion affects only the plugin's saved copies, not your source files.
 

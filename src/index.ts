@@ -10,7 +10,6 @@ import { basename, extname } from "node:path";
 import { existsSync } from "node:fs";
 import { canAutoExecute, parseCommand, type OcrCommand } from "./commands";
 import {
-  getSetting,
   readSettingValues,
   parseSettings,
   loadSettings,
@@ -83,17 +82,13 @@ export class ScreenshotOCR {
         return;
       }
       page.update(key, value);
-      if (key === "ocr3_settings_section") return;
       this.cache = undefined;
       workflow.invalidateHistory();
       if (key.startsWith("ocr3_history_")) void maintenance();
     });
     // Node 宿主同步请求动态定义；先复用启动时的设置读取，之后由变更回调更新。
-    const [values, section] = await Promise.all([
-      readSettingValues(api, ctx),
-      getSetting(api, ctx, "ocr3_settings_section", "closed"),
-    ]);
-    page.initialize(values, section);
+    const values = await readSettingValues(api, ctx);
+    page.initialize(values);
     this.cache = Promise.resolve(parseSettings(values, this.models.root));
     await api.OnGetDynamicSetting(ctx, (_ctx, key) => page.definition(key));
     await api.OnLeavePluginQuery(ctx, (c) => workflow.leave(c));
